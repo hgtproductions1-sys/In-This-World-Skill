@@ -1,0 +1,3843 @@
+diff --git a/bounce/camera/shots.py b/bounce/camera/shots.py
+index d5149bf..f035af2 100644
+--- a/bounce/camera/shots.py
++++ b/bounce/camera/shots.py
+@@ -46,7 +46,7 @@ except Exception:  # pragma: no cover
+     _BE = None
+ 
+ F = 1 / 30.0
+-ASPECT = 9 / 16.0           # frame width / height (portrait)
++ASPECT = 16.0 / 9.0 if os.environ.get("TSE_ASPECT") == "16:9" else 9 / 16.0   # frame width / height
+ 
+ P = dict(
+     # ---- framing (camera_look.md 8; critique r1 #1/#3: ref head tops 30-41 % from the top, median 34 %)
+@@ -204,8 +204,7 @@ def _sig(S):
+ def prepare(S):
+     """S.prepare() only when the actors' keys/layers/springs changed since the last call (bounds need it)."""
+     sig = _sig(S)
+-    if getattr(S, "_shots_sig", None) != sig or any(not a._sim and any(c.keys for c in a.ch.values())
+-                                                   for a in S.actors):
++    if getattr(S, "_shots_sig", None) != sig or any(not getattr(a, "_prepared", False) for a in S.actors):
+         S.prepare()
+         S._shots_sig = sig
+ 
+@@ -392,6 +391,8 @@ def frame(S, subject, t, size="medium", height="chest", az=0.0, fov=None, side=0
+             dist = eh / ((width or P["group_width"]) * ASPECT * 2 * tanh_)
+             if frac:
+                 dist = max(dist, ev / (frac * 2 * tanh_))
++            elif ASPECT > 1.0:
++                dist = max(dist, ev / (0.62 * 2 * tanh_))
+         else:
+             dist = ev / (frac * 2 * tanh_)
+         if el is None and height not in ("high", "top"):
+@@ -494,15 +495,25 @@ def shot(S, t, subject, size="medium", height="chest", az=0.0, move="push", amou
+ 
+ def ots(S, t, subject, over, side="right", size=0.30, fov=55.0, height=None, move="push", amount=None,
+         drift=None, **kw):
+-    """Over-the-shoulder (V3 S6/S10, V3 S9): the camera sits behind `over`'s shoulder at shoulder height and
+-    looks at `subject`'s head; `over`'s head and shoulder fill ~25-50 % of the frame on `side` ("right" /
+-    "left"), the subject sits at `size` in the opposite third. The distance comes from size + fov.
+-    Returns the new Camera."""
++    """Over-the-shoulder (9:16 vertical-safe): places the camera behind `over`'s shoulder facing the set's
++    hero -y backdrop so `over` cleanly occupies ~20-45 % of the outer frame edge while `subject` sits
++    unobstructed in the opposite third with full depth-of-field separation."""
+     prepare(S)
+-    hs = over_head = None
+     _, hs = points(subject, t)
+     bo = over.bounds(t)
+     over_head = bo["head"]
++    # Looking from +y toward -y, -x projects to screen-right (+1) and +x projects to screen-left (-1).
++    if abs(over_head[0] - hs[0]) > 0.6:
++        sgn = 1 if over_head[0] < hs[0] else -1
++        cam_x = 0.44 * hs[0] + 0.56 * over_head[0]
++        cam_y = max(over_head[1] + 5.0, hs[1] + 7.4)
++        hz = (bo["top"] - 1.15) if height is None else height
++        pos = (cam_x, cam_y, hz)
++        tgt = (hs[0], hs[1], hs[2] - 0.10)
++        dist, caz, el = _orbit_of(pos, tgt)
++        v = dict(tx=tgt[0], ty=tgt[1], tz=tgt[2], dist=dist, az=caz, el=el, fov=min(float(fov), 50.0), roll=0.0,
++                 sx=-(-0.18 * sgn) * ASPECT, sy=0.45 - 0.5)
++        return _cut(S, t, v, subject, "ots", move, amount, drift, fg=over, **kw)
+     sgn = 1 if side == "right" else -1
+     d = _norm((over_head[0] - hs[0], over_head[1] - hs[1], 0))       # subject -> over (horizontal)
+     lat = (d[1], -d[0], 0)                                           # right of the view (camera looks along -d)
+@@ -736,6 +747,115 @@ def crash(cam, t, amount=None, frames=None, dolly=0.3, power=2.0):
+     return t + n * F
+ 
+ 
++def snap_zoom(cam, t, amount=0.34, frames=4, dolly=0.28):
++    """Crisp dramatic anime snap punch-in (4 fr ease-out + subtle settle). Returns end time."""
++    _check_amount("amount", amount)
++    A = _ls(amount)
++    n = max(2, int(frames))
++
++    def z(tt):
++        u = min(1.0, max(0.0, _fr(tt, t) / n))
++        return A * (1.0 - (1.0 - u) ** 2.8)
++    rig(cam).zoom(z, dolly)
++    return t + n * F
++
++
++def dolly_zoom(cam, t0, dur=1.15, amount=0.38):
++    """Vertigo Zolly: moves camera in while widening FOV identically so subject holds scale while world warps!
++    Positive `amount` = background stretches dramatically wide; negative `amount` = telephoto background loom."""
++    A = _ls(amount)
++    D = max(0.20, float(dur))
++
++    def z(tt):
++        if tt <= t0:
++            return 0.0
++        u = min(1.0, (tt - t0) / D)
++        return A * anim.E.smooth(u)
++    R = rig(cam)
++    R.zoom(z, 1.0)
++    R.zoom(lambda tt: -z(tt), 0.0)
++    return t0 + D
++
++
++def zoom_inout(cam, t, zoom_in=0.46, zoom_out=-0.32, in_dur=0.22, hold_dur=0.09, out_dur=0.44, dolly=0.35):
++    """Anime sakuga zoom-in -> hit-stop apex hold -> wide shockwave zoom-out. Returns end time."""
++    _check_amount("zoom_in", zoom_in)
++    _check_amount("zoom_out", zoom_out)
++    A_in = _ls(zoom_in)
++    A_out = _ls(zoom_out)
++    d_in = max(0.06, float(in_dur))
++    d_hold = max(0.0, float(hold_dur))
++    d_out = max(0.08, float(out_dur))
++    t1 = t + d_in
++    t2 = t1 + d_hold
++    t3 = t2 + d_out
++
++    def z(tt):
++        if tt <= t:
++            return 0.0
++        if tt <= t1:
++            u = (tt - t) / d_in
++            return A_in * (1.0 - (1.0 - u) ** 2.6)
++        if tt <= t2:
++            return A_in
++        if tt <= t3:
++            u = (tt - t2) / d_out
++            return A_in + (A_out - A_in) * (u * u * (3.0 - 2.0 * u))
++        return A_out
++    rig(cam).zoom(z, dolly)
++    return t3
++
++
++def breathe_zoom(cam, t0, t1, amp=0.10, dolly=0.22):
++    """Organic dramatic breathing push-in and ease-out over [t0, t1] so non-fight shots never feel static."""
++    _check_amount("amp", amp, -0.5, 0.9)
++    A = _ls(amp)
++    D = max(0.25, float(t1 - t0))
++
++    def z(tt):
++        if tt <= t0 or tt >= t1:
++            return 0.0
++        u = (tt - t0) / D
++        return A * math.sin(math.pi * u)
++    rig(cam).zoom(z, dolly)
++    return t1
++
++
++def bullet_time(cam, t0, t1, orbit_deg=38.0, zoom=0.38, fstop=1.24, zoom_out=-0.24):
++    """3-stage Sakuga slow-motion orbit: sharp zoom-in + bullet orbit -> apex hold -> shockwave zoom-out."""
++    _check_amount("zoom", zoom)
++    _check_amount("zoom_out", zoom_out)
++    D = max(0.20, float(t1 - t0))
++    Z_in = _ls(zoom)
++    Z_out = _ls(zoom_out)
++    R = rig(cam)
++    R.off(lambda tt: {"az": orbit_deg * anim.E.smooth(min(1.0, max(0.0, (tt - t0) / D)))})
++
++    def z_bt(tt):
++        if tt <= t0:
++            return 0.0
++        if tt >= t1:
++            return Z_out
++        u = (tt - t0) / D
++        if u <= 0.42:
++            s = u / 0.42
++            return Z_in * (1.0 - (1.0 - s) ** 2.4)
++        if u <= 0.64:
++            return Z_in
++        s = (u - 0.64) / 0.36
++        return Z_in + (Z_out - Z_in) * (s * s * (3.0 - 2.0 * s))
++
++    R.zoom(z_bt, 0.55)
++    prev_fs = getattr(cam, "fstop_fn", None)
++
++    def _fs(tt):
++        if t0 - 0.06 <= tt <= t1 + 0.06:
++            return fstop
++        return prev_fs(tt) if prev_fs else 0.0
++    cam.fstop_fn = _fs
++    return t1
++
++
+ def dutch(cam, t, deg=8.0, snap=True, frames=None, rate=None):
+     """Dutch roll. snap: reach `deg` in 2 fr (sine in-out) and hold, no spring back (V3 f84-85 +7.7 deg).
+     snap=False: creep at `rate` deg/fr (0.2 default; V2 S5/S7 0.21-0.25) until `deg` is reached.
+diff --git a/bounce/core/anim.py b/bounce/core/anim.py
+index c747333..55c0e50 100644
+--- a/bounce/core/anim.py
++++ b/bounce/core/anim.py
+@@ -243,6 +243,19 @@ class Actor:
+ 
+     def prepare(self, duration, rate=480):
+         """Simulate every sprung channel over the scene (semi-implicit Euler at `rate` Hz)."""
++        sig = (
++            round(duration, 4),
++            rate,
++            tuple((c, self.ch[c].default, tuple(self.ch[c].keys)) for c in ALL if self.ch[c].keys or self.ch[c].default),
++            tuple(sorted(self.spring.items())),
++            tuple((k, tuple(v)) for k, v in sorted(self.spring_keys.items())),
++            tuple(sorted(self.lag.items())),
++            tuple((k, tuple(v)) for k, v in sorted(self._nospring.items())),
++        )
++        if getattr(self, "_prep_sig", None) == sig and getattr(self, "_prepared", False):
++            return
++        self._prep_sig = sig
++        self._prepared = True
+         self._sim = {}
+         n = int(duration * rate) + 2
+         dt = 1.0 / rate
+@@ -404,19 +417,49 @@ def _rz(a):
+ 
+ 
+ def _mm(a, b):
+-    return tuple(tuple(sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)) for i in range(3))
++    a0, a1, a2 = a
++    b0, b1, b2 = b
++    b00, b01, b02 = b0
++    b10, b11, b12 = b1
++    b20, b21, b22 = b2
++    a00, a01, a02 = a0
++    a10, a11, a12 = a1
++    a20, a21, a22 = a2
++    return (
++        (a00 * b00 + a01 * b10 + a02 * b20, a00 * b01 + a01 * b11 + a02 * b21, a00 * b02 + a01 * b12 + a02 * b22),
++        (a10 * b00 + a11 * b10 + a12 * b20, a10 * b01 + a11 * b11 + a12 * b21, a10 * b02 + a11 * b12 + a12 * b22),
++        (a20 * b00 + a21 * b10 + a22 * b20, a20 * b01 + a21 * b11 + a22 * b21, a20 * b02 + a21 * b12 + a22 * b22),
++    )
+ 
+ 
+ def _mv(a, v):
+-    return tuple(sum(a[i][k] * v[k] for k in range(3)) for i in range(3))
++    a0, a1, a2 = a
++    v0, v1, v2 = v
++    return (
++        a0[0] * v0 + a0[1] * v1 + a0[2] * v2,
++        a1[0] * v0 + a1[1] * v1 + a1[2] * v2,
++        a2[0] * v0 + a2[1] * v1 + a2[2] * v2,
++    )
+ 
+ 
+ def _euler(e, order="XYZ"):
+     """Blender euler -> matrix. "XYZ" (default) = Rz * Ry * Rx; "XZY" = Ry * Rz * Rx (Blender's own convention:
+     the mode names the axes in the order they are applied)."""
++    x, y, z = e[0], e[1], e[2]
++    cx, sx = math.cos(x), math.sin(x)
++    cy, sy = math.cos(y), math.sin(y)
++    cz, sz = math.cos(z), math.sin(z)
+     if order == "XZY":
+-        return _mm(_ry(e[1]), _mm(_rz(e[2]), _rx(e[0])))
+-    return _mm(_rz(e[2]), _mm(_ry(e[1]), _rx(e[0])))
++        return (
++            (cy * cz, -cy * sz * cx + sy * sx, cy * sz * sx + sy * cx),
++            (sz, cz * cx, -cz * sx),
++            (-sy * cz, sy * sz * cx + cy * sx, -sy * sz * sx + cy * cx),
++        )
++    return (
++        (cz * cy, cz * sy * sx - sz * cx, cz * sy * cx + sz * sx),
++        (sz * cy, sz * sy * sx + cz * cx, sz * sy * cx - cz * sx),
++        (-sy, cy * sx, cy * cx),
++    )
+ 
+ 
+ # Joint rotation order per part (also written to bake.json and used by the renderer as rotation_mode).
+@@ -567,8 +610,13 @@ class Camera:
+                v["tz"] + v["dist"] * math.sin(el))
+         if pos[2] < CAM_FLOOR:   # never below the floor (kicks/drops on ground-level shots)
+             pos = (pos[0], pos[1], CAM_FLOOR)
+-        return dict(pos=pos, target=(v["tx"], v["ty"], v["tz"]), roll=v["roll"], fov=v["fov"], sx=v["sx"],
++        out = dict(pos=pos, target=(v["tx"], v["ty"], v["tz"]), roll=v["roll"], fov=v["fov"], sx=v["sx"],
+                     sy=v["sy"])
++        if getattr(self, "fstop_fn", None) is not None:
++            fs_val = self.fstop_fn(t)
++            if fs_val and fs_val > 0.0:
++                out["fstop"] = round(float(fs_val), 3)
++        return out
+ 
+ 
+ def drift(t0, t1=1e9, **rates):
+@@ -602,6 +650,9 @@ class Scene:
+         self.duration = duration
+         self.set = set_name
+         self.look = None     # optional look preset override for the renderer ("day" | "night" | "interior")
++        self.weather = None  # full-world 3D weather ("storm_rain" | "crimson_tempest" | "abyss_ash" | "golden_dawn")
++        self.head_tags = {}  # actor_name -> [{"t": 0.0, "text": "...", "color": "#...", "scale": 1.0, "pop": False}]
++        self.slowmo = []     # [(t0, t1, speed_factor)] self-reconverging bullet-time slow-mo windows
+         self.actors = []
+         self.cam = Camera()
+         self.cuts = []       # (t, Camera) camera switches: from t on use that camera
+@@ -609,6 +660,55 @@ class Scene:
+         self.effects = []    # dict(t, kind, pos, ...)
+         self.props = []      # dict(kind, pos, size, color, ...)
+ 
++    def add_slowmo(self, t0, t1, factor=0.25):
++        t0_f = max(0.0, float(t0))
++        t1_f = min(self.duration, float(t1))
++        fac = max(0.12, min(0.65, float(factor)))
++        if t1_f - t0_f >= 0.28:
++            # Skip overlapping windows so mapping stays strictly monotonic
++            if any(not (t1_f <= a or t0_f >= b) for (a, b, _) in self.slowmo):
++                return
++            self.slowmo.append((round(t0_f, 4), round(t1_f, 4), round(fac, 4)))
++            self.slowmo.sort(key=lambda x: x[0])
++
++    def actor_time(self, t):
++        """Self-reconverging C1 time-warped actor clock: plays at `factor` in first 72%, catches up cleanly by t1."""
++        for (t0, t1, fac) in self.slowmo:
++            if t0 < t < t1:
++                W = t1 - t0
++                u = (t - t0) / W
++                ue, us = 0.08, 0.72
++                ge = ue * 0.5 * (1.0 + fac)
++                gs = ge + fac * (us - ue)
++                if u <= ue:
++                    g = u + 0.5 * (fac - 1.0) * (u * u) / ue
++                elif u <= us:
++                    g = ge + fac * (u - ue)
++                else:
++                    span = 1.0 - us
++                    s = (u - us) / span
++                    m0 = fac * span
++                    m1 = 1.0 * span
++                    s2, s3 = s * s, s * s * s
++                    h00 = 2 * s3 - 3 * s2 + 1
++                    h10 = s3 - 2 * s2 + s
++                    h01 = -2 * s3 + 3 * s2
++                    h11 = s3 - s2
++                    g = h00 * gs + h10 * m0 + h01 * 1.0 + h11 * m1
++                return t0 + g * W
++        return t
++
++    def weather_speed(self, t):
++        for (t0, t1, fac) in self.slowmo:
++            if t0 <= t <= t1:
++                u = (t - t0) / max(1e-4, t1 - t0)
++                if u < 0.08:
++                    return 1.0 + (fac - 1.0) * (u / 0.08)
++                if u > 0.75:
++                    return fac + (1.0 - fac) * ((u - 0.75) / 0.25)
++                return fac
++        return 1.0
++
+     def actor(self, *a, **kw):
+         act = Actor(*a, **kw)
+         self.actors.append(act)
+@@ -640,27 +740,44 @@ class Scene:
+ 
+     def bake(self, fps=30):
+         self.prepare()
++        self._resolve_attached(fps)
+         n = int(round(self.duration * fps))
++        flashes = [
++            (float(e["t"]), max(0.05, float(e.get("dur", 0.09))), float(e.get("peak", 1.0)))
++            for e in self.effects if e.get("kind") == "flash"
++        ]
+         frames = []
++        t_wx = 0.0
+         for i in range(n):
+             t = i / fps
+-            fr = dict(t=round(t, 5), actors={}, cam=self.camera_at(t).sample(t),
+-                      cut=sum(1 for tt, _c in self.cuts if tt <= t + 1e-9))
++            ta = self.actor_time(t)
++            if i > 0:
++                t_wx += (1.0 / fps) * self.weather_speed(t)
++            fl = 0.0
++            for ft0, fdur, fpk in flashes:
++                if ft0 <= t <= ft0 + fdur:
++                    u_fl = (t - ft0) / fdur
++                    fl = max(fl, fpk * max(0.0, 1.0 - u_fl))
++            fr = dict(
++                t=round(t, 5), t_act=round(ta, 5), t_wx=round(t_wx, 5), flash=round(fl, 3),
++                actors={}, cam=self.camera_at(t).sample(t),
++                cut=sum(1 for tt, _c in self.cuts if tt <= t + 1e-9),
++            )
+             for a in self.actors:
+-                w = a.world(t)
++                w = a.world(ta)
+                 x, y, z = w["loc"]
+                 eul = w["eul"]
+                 fr["actors"][a.name] = dict(
+                     loc=(x, y, z), yaw=w["yaw"],
+                     joints={k: [round(x, 5) for x in v] for k, v in eul.items()},
+-                    face=a.face_at(t), vis=a.visible_at(t))
++                    face=a.face_at(ta), vis=a.visible_at(ta))
+                 if getattr(a, "girth_keys", None):                    # belly size 0..1 (plan_story sink/girth)
+                     g = 0.0
+                     for (t0, val, dur) in sorted(a.girth_keys):
+-                        if t >= t0 + dur:
++                        if ta >= t0 + dur:
+                             g = val
+-                        elif t > t0:
+-                            g = g + (val - g) * (t - t0) / dur
++                        elif ta > t0:
++                            g = g + (val - g) * (ta - t0) / dur
+                             break
+                         else:
+                             break
+@@ -668,22 +785,61 @@ class Scene:
+                 if getattr(a, "bug_keys", None):                      # cooties stage 0..3 (plan_story bug/cure)
+                     g = 0.0
+                     for (t0, val, dur) in sorted(a.bug_keys):
+-                        if t >= t0 + dur:
++                        if ta >= t0 + dur:
+                             g = val
+-                        elif t > t0:
+-                            g = g + (val - g) * (t - t0) / dur
++                        elif ta > t0:
++                            g = g + (val - g) * (ta - t0) / dur
+                             break
+                         else:
+                             break
+                     fr["actors"][a.name]["bug"] = round(g, 4)
+             frames.append(fr)
+         _hide_blocking_extras(self, frames)
+-        extra = {"look": self.look} if self.look else {}
++        extra = {}
++        if self.look:
++            extra["look"] = self.look
++        if self.weather:
++            extra["weather"] = self.weather
++        if self.head_tags:
++            extra["head_tags"] = self.head_tags
++        if self.slowmo:
++            extra["slowmo"] = self.slowmo
+         return dict(name=self.name, fps=fps, set=self.set, frames=frames, **extra, joint_order=JOINT_ORDER,
+                     actors={a.name: a.avatar for a in self.actors},
+                     captions=self.captions, effects=self.effects, props=self.props, events=self.events(),
+                     held={a.name: a.held for a in self.actors if getattr(a, "held", None)})
+ 
++    def _resolve_attached(self, fps):
++        """Props with "attach": actor name ride on that actor's back (capes, wings): turn them into a
++        per-frame path sampled from the actor's final world transform (loc + yaw, incl. fly/jump layers)."""
++        for p in self.props:
++            name = p.get("attach")
++            if not name:
++                continue
++            act = next((x for x in self.actors if x.name == name), None)
++            if act is None:
++                continue
++            t0 = max(0.0, float(p.get("att_t0", 0.0)))
++            t1 = min(float(p.get("att_t1", self.duration)), self.duration)
++            back, zoff = float(p.get("att_back", 0.55)), float(p.get("att_z", 3.5))
++            pitch, flap = float(p.get("att_pitch", 0.0)), float(p.get("att_flap", 0.0))
++            yoff = float(p.get("att_yaw", 0.0))
++            sc = float(p.get("scale", 1.0))
++            keys, t, k = [], t0, 0
++            while True:
++                ta = self.actor_time(t)
++                w = act.world(ta)
++                x, y, z = w["loc"]
++                yw = w["yaw"]
++                fx, fy = -math.sin(yw), math.cos(yw)
++                s_k = sc * (1.0 + flap * (1 if k % 2 else -0.5)) if flap else sc
++                keys.append((round(t, 4), x - fx * back, y - fy * back, math.degrees(yw) + yoff, z + zoff, pitch, s_k))
++                if t >= t1 - 1e-6:
++                    break
++                t = min(t1, t + 1.0 / fps)
++                k += 1
++            p["path"] = keys
++
+     def collisions(self, fps=12, shrink=0.35, min_overlap=0.25, skip_extras=True):
+         """Body-overlap check: pairs of visible actors whose posed boxes (shrunk by `shrink` studs) overlap by more
+         than `min_overlap` studs on every axis. Returns [(t, a, b, overlap)], one entry per pair (worst moment).
+@@ -694,10 +850,27 @@ class Scene:
+         n = int(round(self.duration * fps))
+         for i in range(n):
+             t = i / fps
++            vis_xy = [
++                (a, a._raw("root.x", t), a._raw("root.y", t))
++                for a in acts
++                if a.visible_at(t)
++            ]
++            if len(vis_xy) < 2:
++                continue
++            need = set()
++            m_v = len(vis_xy)
++            for j in range(m_v):
++                aj, xj, yj = vis_xy[j]
++                for k in range(j + 1, m_v):
++                    ak, xk, yk = vis_xy[k]
++                    if (xj - xk) ** 2 + (yj - yk) ** 2 <= 81.0:
++                        need.add(j)
++                        need.add(k)
++            if not need:
++                continue
+             boxes = []
+-            for a in acts:
+-                if not a.visible_at(t):
+-                    continue
++            for idx_v in sorted(need):
++                a = vis_xy[idx_v][0]
+                 bb = a.bounds(t, hair=0.0)
+                 boxes.append((a.name, [v + shrink for v in bb["min"]], [v - shrink for v in bb["max"]]))
+             for j in range(len(boxes)):
+@@ -742,7 +915,8 @@ def _hide_blocking_extras(scene, frames, near=5.5, far=10.0):
+         d = [tg[i] - c[i] for i in range(3)]
+         dt = max(1e-6, sum(v * v for v in d) ** 0.5)
+         half_v = math.radians(cam.get("fov", 50.0)) / 2
+-        half_h = math.atan(math.tan(half_v) * 9.0 / 16.0)
++        asp = 16.0 / 9.0 if os.environ.get("TSE_ASPECT") == "16:9" else 9.0 / 16.0
++        half_h = math.atan(math.tan(half_v) * asp)
+         cone = math.cos(max(half_v, half_h) + math.radians(6))
+         for name in extras:
+             st = fr["actors"][name]
+diff --git a/bounce/core/propinfo.py b/bounce/core/propinfo.py
+index 505fd48..89b8235 100644
+--- a/bounce/core/propinfo.py
++++ b/bounce/core/propinfo.py
+@@ -71,6 +71,96 @@ PROPS = {
+     "map_pile":     dict(size=(3.0, 2.0, 0.4)),
+     "pizza_box_open": dict(size=(2.4, 2.4, 2.6), hand=True),
+     "finish_ribbon": dict(size=(8.4, 0.6, 4.8)),
++    # Forma (sculta 0.4.6) pure-Rust 3D hero models (assets/forma/*.glb)
++    "trophy":         dict(size=(1.58, 1.11, 1.97), hand=True, grip=(0.0, 0.25, -1.65), hold_rot=(0.0, 0.0, 0.0)),
++    "megaphone":      dict(size=(1.18, 1.66, 1.28), hand=True, grip=(0.0, -0.35, -1.55)),
++    "anchor":         dict(size=(1.98, 0.56, 2.82), hand=True, grip=(0.0, -1.10, -1.75)),
++    "gold_boots":     dict(size=(2.06, 1.48, 1.39)),
++    "laundry_basket": dict(size=(2.22, 2.22, 2.15), hand=True, grip=(0.0, -0.85, -2.15)),
++    "alarm_clock":    dict(size=(1.32, 0.48, 1.85), hand=True, grip=(0.0, -0.65, -1.55)),
++    "lifebuoy":       dict(size=(2.41, 2.41, 0.57), hand=True, grip=(0.0, 0.0, -2.15), hold_rot=(0.0, 0.0, 0.0)),
++    "gavel":          dict(size=(1.12, 0.67, 2.11), hand=True, grip=(0.0, -0.35, -1.50)),
++    "hoverboard":     dict(size=(2.55, 0.85, 0.76)),
++    "plunger":        dict(size=(1.16, 1.16, 2.58), hand=True, grip=(0.0, -0.32, -1.65)),
++    # Forma emissive VFX props (scaled/animated via plan prop paths)
++    "fx_impact_star": dict(size=(3.10, 0.25, 3.10)),
++    "fx_shockwave":   dict(size=(3.38, 3.38, 0.28)),
++    "fx_aura":        dict(size=(3.10, 3.10, 2.79)),
++    "fx_speed_lines": dict(size=(4.70, 1.19, 3.60)),
++    "fx_lightning":   dict(size=(1.45, 0.25, 4.20)),
++    "fx_energy_orb":  dict(size=(1.84, 1.84, 1.74)),
++    "fx_rain_cloud":  dict(size=(2.48, 1.44, 2.92)),
++    "fx_hearts":      dict(size=(2.77, 0.14, 1.75)),
++    "fx_dizzy_stars": dict(size=(1.54, 1.62, 0.47)),
++    "fx_sound_wave":  dict(size=(2.88, 1.66, 2.88)),
++    "fx_wings":       dict(size=(5.40, 0.20, 2.11)),
++    "fx_cape":        dict(size=(2.40, 0.20, 3.14)),
++    # Forma 3D romantic VFX & story props (build_forma_romance.py)
++    "fx_puffy_hearts":  dict(size=(2.27, 0.98, 1.77)),
++    "fx_sakura_swirl":  dict(size=(2.81, 3.05, 2.75)),
++    "fx_broken_heart":  dict(size=(1.80, 0.75, 1.57)),
++    "fx_teardrops":     dict(size=(1.75, 0.25, 0.25)),
++    "fx_rain_curtain":  dict(size=(2.72, 1.81, 3.36)),
++    "fx_starlight_halo": dict(size=(2.71, 2.78, 2.70)),
++    "love_letter":      dict(size=(1.20, 0.34, 0.82), hand=True, grip=(0.0, -0.15, -1.62), hold_rot=(0.0, 0.0, 0.0)),
++    "rose_bouquet":     dict(size=(1.22, 1.22, 1.50), hand=True, grip=(0.0, -0.10, -1.55), hold_rot=(-125.0, 0.0, 0.0)),
++    "red_umbrella":     dict(size=(0.25, 0.25, 0.25), hand=True, grip=(-0.48, -1.55, -1.35), hold_rot=(0.0, 0.0, 0.0)),
++    "paper_plane":      dict(size=(1.35, 1.70, 0.28), hand=True, grip=(0.0, -0.15, -1.72), hold_rot=(0.0, 0.0, 0.0)),
++    "music_box":        dict(size=(1.55, 1.48, 1.47)),
++    # Forma 3D Christmas VFX, R6 Wearables & Hero Story Props (build_forma_christmas.py)
++    "fx_snowfall":           dict(size=(4.75, 3.22, 4.30)),
++    "fx_xmas_fairy_swirl":   dict(size=(2.87, 2.96, 3.12)),
++    "fx_frost_broken_heart": dict(size=(1.83, 0.75, 1.57)),
++    "fx_bell_chime_rings":   dict(size=(2.87, 2.87, 0.72)),
++    "santa_hat":             dict(size=(0.30, 0.30, 0.30)),
++    "winter_scarf":          dict(size=(0.30, 0.30, 0.30), hand=True, grip=(0.0, 0.05, -1.65), hold_rot=(-90.0, 0.0, 0.0)),
++    "reindeer_antlers":      dict(size=(0.30, 0.30, 0.30)),
++    "snow_globe":            dict(size=(1.36, 1.36, 1.62), hand=True, grip=(0.0, -0.35, -1.65), hold_rot=(-90.0, 0.0, 0.0)),
++    "gift_box_gold":         dict(size=(1.30, 1.30, 1.46), hand=True, grip=(0.0, -0.35, -1.72), hold_rot=(-90.0, 0.0, 0.0)),
++    "cocoa_mug":             dict(size=(1.02, 0.74, 1.49), hand=True, grip=(-0.10, -0.32, -1.52), hold_rot=(-90.0, 0.0, 0.0)),
++    "star_ornament":         dict(size=(1.10, 0.42, 1.30), hand=True, grip=(0.0, -0.30, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
++    "holiday_lantern":       dict(size=(0.74, 0.74, 1.58), hand=True, grip=(0.0, -1.35, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
++    "silver_sleigh_bell":    dict(size=(0.97, 0.97, 1.15), hand=True, grip=(0.0, -0.25, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
++    # Forma 3D Action & Magical Arsenal, Relics, Wearables & Spell VFX (build_forma_magic.py, Ep21+)
++    "shadow_katana":         dict(size=(0.56, 0.56, 3.11), hand=True, grip=(0.0, -0.38, -1.52), hold_rot=(-78.0, 0.0, 0.0)),
++    "astral_greatsword":     dict(size=(0.33, 1.64, 3.37), hand=True, grip=(0.0, -0.48, -1.52), hold_rot=(-76.0, 0.0, 0.0)),
++    "rusty_katana":          dict(size=(0.40, 0.39, 2.75), hand=True, grip=(0.0, -0.35, -1.52), hold_rot=(-78.0, 0.0, 0.0)),
++    "arcane_grimoire":       dict(size=(1.16, 0.95, 0.97), hand=True, grip=(0.0, -0.10, -1.72), hold_rot=(-90.0, 0.0, 0.0)),
++    "blank_grimoire":        dict(size=(1.16, 0.95, 0.53), hand=True, grip=(0.0, -0.10, -1.72), hold_rot=(-90.0, 0.0, 0.0)),
++    "elder_mana_staff":      dict(size=(0.88, 0.46, 3.20), hand=True, grip=(0.0, -1.25, -1.52), hold_rot=(-82.0, 0.0, 0.0)),
++    "chrono_pocketwatch":    dict(size=(1.03, 0.27, 1.34), hand=True, grip=(0.0, -0.45, -1.62), hold_rot=(-90.0, 0.0, 0.0)),
++    "alchemy_elixir":        dict(size=(0.94, 0.94, 1.30), hand=True, grip=(0.0, -0.42, -1.62), hold_rot=(-90.0, 0.0, 0.0)),
++    "soul_beast_egg":        dict(size=(0.94, 0.96, 1.28), hand=True, grip=(0.0, -0.35, -1.72), hold_rot=(-90.0, 0.0, 0.0)),
++    "spirit_shield":         dict(size=(1.59, 0.15, 1.84), hand=True, grip=(0.0, -0.92, -1.68), hold_rot=(-90.0, 0.0, 0.0)),
++    "dragon_crown":          dict(size=(0.30, 0.30, 0.30)),
++    "hunter_cloak":          dict(size=(0.30, 0.30, 0.30)),
++    "fx_magic_circle_gold":   dict(size=(4.98, 4.95, 0.60)),
++    "fx_magic_circle_violet": dict(size=(5.12, 5.16, 0.81)),
++    "fx_sword_slash_crescent": dict(size=(3.52, 2.03, 1.46)),
++    "fx_crimson_slash":       dict(size=(3.80, 4.55, 1.73)),
++    "fx_mana_pillar":         dict(size=(3.88, 3.88, 5.41)),
++    "fx_arcane_beam":         dict(size=(1.63, 6.55, 1.63)),
++    "fx_domain_dome":         dict(size=(6.23, 6.23, 3.29)),
++    "fx_floating_swords":     dict(size=(4.67, 0.60, 2.29)),
++    "fx_dragon_aura":         dict(size=(3.88, 3.26, 3.79)),
++    "fx_chrono_clockface":    dict(size=(5.22, 0.36, 5.22)),
++    "fx_portal_gate":         dict(size=(5.40, 0.95, 5.72)),
++    "fx_phoenix_wings":       dict(size=(5.24, 0.26, 2.14)),
++    # Forma 3D Korean Light Novel Weapons, 3D System Hologram Windows & Sakuga VFX (Ep26+)
++    "black_iron_greatsword":     dict(size=(0.24, 0.80, 3.32), hand=True, grip=(0.0, -0.52, -1.52), hold_rot=(-76.0, 0.0, 0.0)),
++    "sovereign_hwandudaedo":     dict(size=(0.32, 1.62, 3.48), hand=True, grip=(0.0, -0.56, -1.52), hold_rot=(-76.0, 0.0, 0.0)),
++    "sun_apostle_spear":         dict(size=(0.26, 1.15, 3.62), hand=True, grip=(0.0, -1.30, -1.52), hold_rot=(-78.0, 0.0, 0.0)),
++    "abyssal_monarch_cleaver":   dict(size=(0.30, 1.70, 3.73), hand=True, grip=(0.0, -0.58, -1.54), hold_rot=(-74.0, 0.0, 0.0)),
++    "aegis_crystal_shield":      dict(size=(1.48, 0.18, 1.82), hand=True, grip=(0.0, -0.92, -1.66), hold_rot=(-90.0, 0.0, 0.0)),
++    "fx_kr_system_window_blue":  dict(size=(2.65, 0.16, 1.63)),
++    "fx_kr_system_window_gold":  dict(size=(2.65, 0.16, 1.63)),
++    "fx_kr_system_window_red":   dict(size=(2.65, 0.16, 1.63)),
++    "fx_slash_arc_iron":         dict(size=(4.75, 2.78, 0.60)),
++    "fx_slash_arc_sovereign":    dict(size=(5.58, 3.82, 0.66)),
++    "fx_cross_slash_x":          dict(size=(3.25, 0.16, 2.88)),
++    "fx_ground_crater_burst":    dict(size=(4.37, 4.62, 1.01)),
++    "fx_clash_spark_cone":       dict(size=(2.24, 0.92, 2.24)),
++    "fx_sovereign_sword_ring":   dict(size=(5.17, 5.17, 2.05)),
+ }
+ HAND = {k for k, v in PROPS.items() if v.get("hand")}
+ 
+@@ -80,6 +170,40 @@ SURFACES = {
+     "bedroom": {"desk": (8.7, -0.5, 11.6, 5.3, 3.15), "bed": (-11.4, -8.0, -5.4, 2.0, 2.5)},
+     "cafeteria": {"caf_table_l": (-26.0, 3.8, -17.0, 6.2, 3.1), "caf_table_r": (17.0, 3.8, 26.0, 6.2, 3.1)},
+     "map_room": {"desk": (-4.0, -4.4, 4.0, -1.6, 3.1)},
++    "xmas_town_square": {
++        "market_counter_l": (-16.5, -10.8, -9.5, -8.8, 3.15),
++        "market_counter_r": (9.5, -10.8, 16.5, -8.8, 3.15),
++    },
++    "xmas_living_room": {
++        "coffee_table": (-3.8, -2.6, 3.8, 0.4, 1.75),
++        "mantel": (-4.8, -12.6, 4.8, -10.8, 6.25),
++    },
++    "magic_academy": {
++        "rune_pedestal": (-2.4, -7.2, 2.4, -4.8, 2.95),
++    },
++    "forbidden_library": {
++        "altar_lectern": (-2.6, -6.8, 2.6, -4.2, 3.10),
++        "study_table_l": (-12.5, -2.8, -7.5, -0.4, 2.95),
++        "study_table_r": (7.5, -2.8, 12.5, -0.4, 2.95),
++    },
++    "boss_throne_hall": {
++        "abyss_altar": (-3.2, -9.0, 3.2, -6.2, 3.15),
++    },
++    "sky_sanctuary": {
++        "sword_pedestal": (-2.5, -6.5, 2.5, -4.0, 3.05),
++    },
++    "clockwork_tower": {
++        "chrono_pedestal": (-2.4, -6.8, 2.4, -4.4, 3.00),
++    },
++    "kr_hunter_citadel": {
++        "constellation_altar": (-2.6, -8.2, 2.6, -5.6, 3.05),
++    },
++    "kr_crimson_gate_bridge": {
++        "vanguard_barricade": (-3.0, -7.6, 3.0, -5.2, 2.65),
++    },
++    "kr_monarch_sanctum": {
++        "monarch_dais": (-3.4, -10.2, 3.4, -7.4, 3.15),
++    },
+ }
+ 
+ 
+@@ -90,6 +214,56 @@ SEATS = {
+     "school_front": {"bench": (30.0, 3.9, 0.0, 1.6)},
+     "bedroom": {"bed": (-5.9, -3.0, -90.0, 2.5)},
+     "map_room": {"chair": (0.0, -6.4, 0.0, 1.6)},
++    "xmas_town_square": {
++        "bench_l": (-9.5, 2.2, 0.0, 1.45),
++        "bench_r": (9.5, 2.2, 0.0, 1.45),
++    },
++    "xmas_school_courtyard": {
++        "bench_l": (-7.5, -2.4, 0.0, 1.45),
++        "bench_r": (7.5, -2.4, 0.0, 1.45),
++    },
++    "xmas_living_room": {
++        "sofa_l": (-2.4, -6.2, 0.0, 1.65),
++        "sofa_r": (2.4, -6.2, 0.0, 1.65),
++    },
++    "north_pole": {
++        "bench_l": (-9.0, 2.5, 0.0, 1.45),
++        "bench_r": (9.0, 2.5, 0.0, 1.45),
++    },
++    "magic_academy": {
++        "bench_l": (-13.0, 1.8, 0.0, 1.50),
++        "bench_r": (13.0, 1.8, 0.0, 1.50),
++    },
++    "forbidden_library": {
++        "bench_l": (-10.0, -3.8, 0.0, 1.55),
++        "bench_r": (10.0, -3.8, 0.0, 1.55),
++    },
++    "dungeon_gate_plaza": {
++        "bench_l": (-13.5, 2.4, 0.0, 1.45),
++        "bench_r": (13.5, 2.4, 0.0, 1.45),
++    },
++    "boss_throne_hall": {
++        "throne": (0.0, -14.2, 0.0, 2.35),
++    },
++    "sky_sanctuary": {
++        "bench_l": (-11.5, 1.6, 0.0, 1.50),
++        "bench_r": (11.5, 1.6, 0.0, 1.50),
++    },
++    "clockwork_tower": {
++        "bench_l": (-12.0, 2.0, 0.0, 1.45),
++        "bench_r": (12.0, 2.0, 0.0, 1.45),
++    },
++    "kr_hunter_citadel": {
++        "bench_l": (-14.5, 2.2, 0.0, 1.50),
++        "bench_r": (14.5, 2.2, 0.0, 1.50),
++    },
++    "kr_crimson_gate_bridge": {
++        "bench_l": (-13.5, 2.4, 0.0, 1.45),
++        "bench_r": (13.5, 2.4, 0.0, 1.45),
++    },
++    "kr_monarch_sanctum": {
++        "throne": (0.0, -16.0, 0.0, 2.40),
++    },
+ }
+ SWING_SEATS = ((-2.2, 0.0), (2.2, 0.0))       # seat offsets inside a swing_set prop; seat top 1.66
+ 
+diff --git a/bounce/moves/crowd.py b/bounce/moves/crowd.py
+index 48c947f..761dd99 100644
+--- a/bounce/moves/crowd.py
++++ b/bounce/moves/crowd.py
+@@ -17,6 +17,15 @@ import act as A
+ import sit as SI
+ 
+ EXTRAS = ["ben", "zoe", "theo", "nora", "kai", "lily", "milo", "ivy", "dex", "teacher", "principal", "mayor", "jax"]
++KR_HUNTER_EXTRAS = [
++    "kr_vanguard_a", "kr_vanguard_b", "kr_hunter_a", "kr_hunter_b",
++    "kr_hunter_c", "kr_cadet_a", "kr_cadet_b",
++]
++FANTASY_SETS = {
++    "magic_academy", "forbidden_library", "dungeon_gate_plaza", "boss_throne_hall",
++    "sky_sanctuary", "clockwork_tower",
++    "kr_hunter_citadel", "kr_crimson_gate_bridge", "kr_monarch_sanctum",
++}
+ _count = {}
+ 
+ 
+@@ -26,8 +35,10 @@ def _name(S):
+     return "x%d" % k
+ 
+ 
+-def _pick(rng, avatars, avoid):
+-    pool = [a for a in (avatars or EXTRAS) if a not in avoid] or EXTRAS
++def _pick(rng, avatars, avoid, set_name=""):
++    default_pool = KR_HUNTER_EXTRAS if (str(set_name) in FANTASY_SETS or str(set_name).startswith("kr_")) else EXTRAS
++    base = avatars or default_pool
++    pool = [a for a in base if a not in avoid] or default_pool
+     return rng.choice(pool)
+ 
+ 
+@@ -57,7 +68,7 @@ def walkers(S, t0, t1, n=6, seed=1, lanes=None, avatars=None, gait="walk", avoid
+         if front and (x1 - x0) * sx < 0:       # front-lane extras always walk AWAY from the action
+             x0, y0, x1, y1 = x1, y1, x0, y0
+         yaw = W._heading(sx, sy, x1, y1) if hasattr(W, "_heading") else 0.0
+-        a = S.actor(_name(S), avatar=_pick(rng, avatars, avoid), x=sx, y=sy, yaw=yaw)
++        a = S.actor(_name(S), avatar=_pick(rng, avatars, avoid, S.set), x=sx, y=sy, yaw=yaw)
+         # walk far enough to stay moving through the whole segment
+         L = max(8.0, speed * (dur + 1.0) * rng.uniform(0.85, 1.15))
+         dx, dy = x1 - sx, y1 - sy
+@@ -79,7 +90,7 @@ def groups(S, t0, t1, n=3, seed=2, spots=None, avatars=None, avoid=("red", "mia"
+     rng.shuffle(spots)
+     out = []
+     for i, (x, y, yaw) in enumerate(spots[:n]):
+-        a = S.actor(_name(S), avatar=_pick(rng, avatars, avoid), x=x, y=y, yaw=yaw)
++        a = S.actor(_name(S), avatar=_pick(rng, avatars, avoid, S.set), x=x, y=y, yaw=yaw)
+         SI.hold(a, t0, t1, kind="alive")
+         tt = t0 + rng.uniform(0.2, 0.8)
+         while tt < t1 - 0.6:
+diff --git a/bounce/render/blender_render.py b/bounce/render/blender_render.py
+index 22d0662..11b98d9 100644
+--- a/bounce/render/blender_render.py
++++ b/bounce/render/blender_render.py
+@@ -71,7 +71,9 @@ final = QUALITY == "final"
+ for attr, val in (("use_shadows", True), ("use_raytracing", final), ("shadow_ray_count", 3 if final else 1),
+                   ("shadow_step_count", 12 if final else 6), ("use_fast_gi", True),
+                   ("fast_gi_distance", 6.0), ("shadow_resolution_scale", 1.0 if final else 0.5),
+-                  ("bokeh_max_size", 60.0), ("gi_diffuse_bounces", 2)):
++                  ("bokeh_max_size", 60.0), ("gi_diffuse_bounces", 2),
++                  ("use_bloom", True), ("bloom_threshold", 1.18), ("bloom_intensity", 0.044),
++                  ("bloom_radius", 5.6), ("bloom_knee", 0.5), ("bloom_clamp", 2.2)):
+     try:
+         setattr(ee, attr, val)
+     except Exception:
+@@ -91,8 +93,16 @@ if BLUR > 0:
+     except Exception:
+         pass
+ scene.render.image_settings.file_format = "PNG"
++scene.render.image_settings.color_mode = "RGB"
++scene.render.image_settings.color_depth = "8"
++scene.render.image_settings.compression = 15 if (os.environ.get("GPU_HQ") or os.environ.get("CINEMA_HQ") or os.environ.get("CPU_FAST")) else 65
+ try:
+-    bpy.context.preferences.system.anisotropic_filter = "FILTER_16"   # keeps the stud grid crisp to the horizon
++    if os.environ.get("CPU_FAST") and not os.environ.get("CINEMA_HQ"):
++        bpy.context.preferences.system.anisotropic_filter = "FILTER_2"
++        ee.shadow_cascade_size = "1024"
++        ee.use_gtao = False
++    else:
++        bpy.context.preferences.system.anisotropic_filter = "FILTER_16"   # keeps the stud grid crisp to the horizon
+ except Exception:
+     pass
+ scene.render.film_transparent = False
+@@ -420,6 +430,106 @@ def face_image(fname):
+ def build_compositor(lk):
+     """Exposure -> bloom (glare) -> to sRGB -> saturation, contrast, lift -> back to linear.
+     Grading in display space matches Roblox ColorCorrection (contrast pivots on mid grey)."""
++    if os.environ.get("GPU_HQ") == "1" or os.environ.get("CINEMA_HQ") == "1":
++        is_gpu = os.environ.get("GPU_HQ") == "1"
++        try:
++            scene.render.use_compositing = False
++            scene.render.image_settings.compression = 15
++            scene.view_settings.exposure = float(lk.get("exposure", 0.0))
++            ee.shadow_cube_size = "512" if is_gpu else "256"
++            ee.shadow_cascade_size = "2048" if is_gpu else "1024"
++            ee.use_soft_shadows = is_gpu
++            ee.use_gtao = True
++            ee.gtao_distance = 1.25 if is_gpu else 0.95
++            ee.gtao_factor = 1.0
++            ee.gtao_quality = 0.5 if is_gpu else 0.25
++            ee.use_ssr = is_gpu
++            ee.use_ssr_halfres = not is_gpu
++            ee.ssr_quality = 0.5 if is_gpu else 0.22
++            ee.ssr_max_roughness = 0.55 if is_gpu else 0.42
++            if lk.get("bloom"):
++                ee.use_bloom = True
++                ee.bloom_threshold = lk.get("bloom_threshold", 0.80)
++                ee.bloom_intensity = lk["bloom"] * 0.22
++                ee.bloom_radius = 6.2
++        except Exception:
++            pass
++        # Keep Sun shadow + strongest hero practical lights; disable shadows on minor decorative points
++        _pts = []
++        for _ob in bpy.data.objects:
++            if _ob.type == "LIGHT":
++                if _ob.data.type == "SUN":
++                    _ob.data.use_shadow = True
++                else:
++                    _pts.append(_ob)
++        _pts.sort(key=lambda o: getattr(o.data, "energy", 0.0), reverse=True)
++        _max_pt_sh = 3 if is_gpu else 1
++        for _k, _ob in enumerate(_pts):
++            if not is_gpu and not getattr(_ob.data, "use_shadow", False):
++                continue
++            _ob.data.use_shadow = _k < _max_pt_sh
++        if not is_gpu:
++            return
++    if os.environ.get("CPU_FAST") == "1" and os.environ.get("GPU_HQ") != "1" and os.environ.get("CINEMA_HQ") != "1":
++        try:
++            scene.render.use_compositing = False
++            ee.shadow_cube_size = "256"
++            ee.shadow_cascade_size = "1024"
++            ee.use_gtao = True
++            ee.gtao_distance = 0.7
++            ee.use_ssr = False
++            if lk.get("bloom"):
++                ee.use_bloom = True
++                ee.bloom_threshold = lk.get("bloom_threshold", 0.85)
++                ee.bloom_intensity = lk["bloom"] * 0.16
++                ee.bloom_radius = 5.5
++        except Exception:
++            pass
++        _has_sun = any(o.type == "LIGHT" and o.data.type == "SUN" for o in bpy.data.objects)
++        _kept = False
++        for _ob in bpy.data.objects:
++            if _ob.type == "LIGHT":
++                if _ob.data.type == "SUN":
++                    _ob.data.use_shadow = True
++                elif not _has_sun and not _kept:
++                    _ob.data.use_shadow = True
++                    _kept = True
++                else:
++                    _ob.data.use_shadow = False
++        return
++    if hasattr(scene, "use_nodes") and bpy.app.version[0] < 5:
++        scene.use_nodes = True
++        ng = scene.node_tree
++        ng.nodes.clear()
++        N, L = ng.nodes, ng.links.new
++        rl = N.new("CompositorNodeRLayers")
++        cur = rl.outputs["Image"]
++        if lk.get("exposure"):
++            ex = N.new("CompositorNodeExposure")
++            ex.inputs["Exposure"].default_value = lk["exposure"]
++            L(cur, ex.inputs["Image"])
++            cur = ex.outputs["Image"]
++        if lk.get("bloom"):
++            try:
++                ee.use_bloom = True
++                ee.bloom_threshold = lk.get("bloom_threshold", 0.9)
++                ee.bloom_intensity = lk["bloom"] * 0.15
++            except Exception:
++                pass
++        if abs(lk.get("sat", 1.0) - 1.0) > 1e-3:
++            hs = N.new("CompositorNodeHueSat")
++            hs.inputs["Saturation"].default_value = lk["sat"]
++            L(cur, hs.inputs["Image"])
++            cur = hs.outputs["Image"]
++        if abs(lk.get("contrast", 0.0)) > 1e-3:
++            bc = N.new("CompositorNodeBrightContrast")
++            bc.inputs["Contrast"].default_value = 100.0 * lk["contrast"]
++            L(cur, bc.inputs["Image"])
++            cur = bc.outputs["Image"]
++        out = N.new("CompositorNodeComposite")
++        L(cur, out.inputs["Image"])
++        scene.render.use_compositing = True
++        return
+     ng = bpy.data.node_groups.new("bounce_comp", "CompositorNodeTree")
+     try:
+         ng.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+@@ -506,12 +616,12 @@ def _interp(table, h):
+ 
+ 
+ def auto_fstop(D, fov_deg, px540, behind=12.0):
+-    """f-stop that blurs a background `behind` studs past the focus plane by px540 px (at 540 wide)."""
++    """f-stop that blurs a background `behind` studs past the focus plane by px540 px (at 540x960 vertical ref)."""
+     if px540 <= 0.05:
+         return 0.0
+     f = 12.0 / math.tan(math.radians(fov_deg) / 2)     # mm, 24 mm sensor height
+     Dm, Db = D * 1000.0, (D + behind) * 1000.0
+-    coc_mm = px540 * (RES[0] / 540.0) / RES[1] * 24.0
++    coc_mm = (px540 / 960.0) * 24.0 if RES[0] >= RES[1] else px540 * (RES[0] / 540.0) / RES[1] * 24.0
+     N = f * f * (Db - Dm) / (coc_mm * Db * max(Dm - f, 1.0))
+     return max(0.02, min(64.0, N))
+ 
+@@ -540,7 +650,10 @@ for i, fr in enumerate(frames):
+         D = (Vector(c["pos"]) - Vector(c["target"])).length
+         cam.data.dof.focus_distance = D
+         cam.data.dof.keyframe_insert("focus_distance", frame=f)
+-        if DOF == 0:
++        if c.get("fstop") and float(c["fstop"]) > 0.0:
++            cam.data.dof.aperture_fstop = float(c["fstop"])
++            cam.data.dof.keyframe_insert("aperture_fstop", frame=f)
++        elif DOF == 0:
+             h = 2 * D * math.tan(math.radians(c["fov"]) / 2)
+             px = _interp(dof_table, h)
+             N = auto_fstop(D, c["fov"], px)
+@@ -554,8 +667,11 @@ for i, fr in enumerate(frames):
+         r.rotation_euler = (0, 0, st["yaw"])
+         r.keyframe_insert("location", frame=f)
+         r.keyframe_insert("rotation_euler", frame=f)
+-        r.hide_render = not st.get("vis", True)
+-        r.keyframe_insert("hide_render", frame=f)
++        hide_r = not st.get("vis", True)
++        if r.hide_render != hide_r:
++            r.hide_render = hide_r
++        if f == 1 or hide_r != (not frames[i - 1]["actors"].get(name, {}).get("vis", True)):
++            r.keyframe_insert("hide_render", frame=f)
+         for part, e in st["joints"].items():
+             j = rig["joints"][part]
+             j.rotation_mode = JOINT_ORDER.get(part, "XYZ")
+@@ -565,45 +681,504 @@ if dof_log:
+     print("DOF (frame, framed h, px, f-stop):", dof_log[:: max(1, len(dof_log) // 8)])
+ 
+ 
++# ------------------------------------------------------------------ True 3D Floating Overhead Rank Letters + Full-World 3D Weather
++ACTOR_HEAD_TOP = {}
++bpy.context.view_layer.update()
++for _anm, _rig in rigs.items():
++    _hob = _rig["parts"].get("Head")
++    if _hob is not None:
++        _top_z = max((_hob.matrix_world @ Vector(_c)).z for _c in _hob.bound_box)
++        for _aob in _rig["collection"].objects:
++            if _aob.type == "MESH" and _aob != _hob:
++                _top_z = max(_top_z, max((_aob.matrix_world @ Vector(_c)).z for _c in _aob.bound_box))
++        ACTOR_HEAD_TOP[_anm] = max(4.8, min(7.2, _top_z))
++    else:
++        ACTOR_HEAD_TOP[_anm] = 5.3
++
++HEAD_TAGS_3D = {}   # actor_name -> [(entry_dict, root_empty, [child_render_objs], phase)]
++
++
++def _build_head_tags_3d():
++    raw_tags = data.get("head_tags") or {}
++    if not raw_tags:
++        return
++    font_obj = None
++    for fpath in (
++        os.path.join(ROOT, "assets", "fonts", "Montserrat-900.ttf"),
++        os.path.join(ROOT, "assets", "fonts", "Montserrat-800.ttf"),
++    ):
++        if os.path.exists(fpath):
++            try:
++                font_obj = bpy.data.fonts.load(fpath, check_existing=True)
++                break
++            except Exception:
++                pass
++    dark_back_m = bsets.mat("htag_obsidian_outline", "#060913", rough=0.82)
++    dark_back_m["no_haze"] = True
++    emit_cache = {}
++
++    def _tag_emit(col_hex):
++        if col_hex not in emit_cache:
++            m = bsets.emit_mat("htag_em_" + col_hex.lstrip("#"), col_hex, 2.35)
++            m["no_haze"] = True
++            emit_cache[col_hex] = m
++        return emit_cache[col_hex]
++
++    for aname, entries in raw_tags.items():
++        if aname not in rigs:
++            continue
++        phase = (sum(ord(ch) for ch in aname) % 37) * 0.17
++        built_list = []
++        for idx_e, ent in enumerate(entries):
++            txt = str(ent.get("text", "")).strip()
++            if not txt:
++                continue
++            col_hex = str(ent.get("color", "#fde047"))
++            em_m = _tag_emit(col_hex)
++            grp = bpy.data.objects.new(f"htag_{aname}_{idx_e}", None)
++            grp.rotation_mode = "QUATERNION"
++            scene.collection.objects.link(grp)
++
++            # 1) Front 3D extruded & beveled glowing rank letters
++            cu_f = bpy.data.curves.new(f"htag_f_{aname}_{idx_e}", "FONT")
++            cu_f.body = txt
++            cu_f.size = 0.45
++            cu_f.resolution_u = 2
++            cu_f.extrude = 0.052
++            cu_f.bevel_depth = 0.008
++            cu_f.bevel_resolution = 0
++            cu_f.align_x = "CENTER"
++            cu_f.align_y = "CENTER"
++            if font_obj is not None:
++                cu_f.font = font_obj
++            cu_f.materials.append(em_m)
++            ob_f = bpy.data.objects.new(f"htag_f_{aname}_{idx_e}", cu_f)
++            scene.collection.objects.link(ob_f)
++            ob_f.parent = grp
++            ob_f.location = (0.0, 0.0, 0.024)
++            ob_f.visible_shadow = False
++
++            # 2) 3D dark obsidian extruded outline/shadow letters directly behind for 100% contrast against any sky
++            cu_b = bpy.data.curves.new(f"htag_b_{aname}_{idx_e}", "FONT")
++            cu_b.body = txt
++            cu_b.size = 0.45
++            cu_b.resolution_u = 2
++            cu_b.offset = 0.015
++            cu_b.extrude = 0.062
++            cu_b.bevel_depth = 0.010
++            cu_b.bevel_resolution = 0
++            cu_b.align_x = "CENTER"
++            cu_b.align_y = "CENTER"
++            if font_obj is not None:
++                cu_b.font = font_obj
++            cu_b.materials.append(dark_back_m)
++            ob_b = bpy.data.objects.new(f"htag_b_{aname}_{idx_e}", cu_b)
++            scene.collection.objects.link(ob_b)
++            ob_b.parent = grp
++            ob_b.location = (0.0, -0.015, -0.022)
++            ob_b.visible_shadow = False
++
++            # 3) Sleek 3D floating rank underline bar + dark backing bevel bar
++            bar_w = max(1.35, min(6.2, len(txt) * 0.245))
++            ob_bar = bsets.box(f"htag_bar_{aname}_{idx_e}", (0.0, -0.30, 0.012), (bar_w, 0.046, 0.055), em_m, bevel=0.01)
++            ob_bar.parent = grp
++            ob_bar.rotation_euler = (0.0, 0.0, 0.0)
++            ob_bar.visible_shadow = False
++            ob_barb = bsets.box(f"htag_barb_{aname}_{idx_e}", (0.0, -0.30, -0.025), (bar_w + 0.14, 0.082, 0.065), dark_back_m, bevel=0.01)
++            ob_barb.parent = grp
++            ob_barb.rotation_euler = (0.0, 0.0, 0.0)
++            ob_barb.visible_shadow = False
++
++            cobjs = [ob_f, ob_b, ob_bar, ob_barb]
++            built_list.append((ent, grp, cobjs, phase))
++        if built_list:
++            HEAD_TAGS_3D[aname] = built_list
++
++    # Pre-bake all 3D FONT curve objects into static MESHes once so per-frame transforms never re-tessellate text!
++    if HEAD_TAGS_3D:
++        dg = bpy.context.evaluated_depsgraph_get()
++        for _anm, _blist in HEAD_TAGS_3D.items():
++            for _ent, _grp, _cobjs, _ph in _blist:
++                for _ci in (0, 1):
++                    _fo = _cobjs[_ci]
++                    if _fo.type == "FONT":
++                        _me = bpy.data.meshes.new_from_object(_fo.evaluated_get(dg))
++                        _old_cu = _fo.data
++                        _mo = bpy.data.objects.new(_fo.name + "_m", _me)
++                        scene.collection.objects.link(_mo)
++                        _mo.parent = _grp
++                        _mo.location = tuple(_fo.location)
++                        _mo.visible_shadow = False
++                        bpy.data.objects.remove(_fo, do_unlink=True)
++                        bpy.data.curves.remove(_old_cu, do_unlink=True)
++                        _cobjs[_ci] = _mo
++
++
++WEATHER_STATE = {"mode": None, "particles": [], "ripples": [], "bolts": [], "sun_ob": None, "sun_base": 3.0}
++
++
++def _prism_mesh(name, sx, sy, sz, mat_obj):
++    me = bpy.data.meshes.new(name)
++    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
++    v = [(-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
++         (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz)]
++    f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
++    me.from_pydata(v, [], f)
++    me.materials.append(mat_obj)
++    return me
++
++
++def _ring_mesh(name, r_in, r_out, segs, mat_obj):
++    me = bpy.data.meshes.new(name)
++    vs, fs = [], []
++    for k in range(segs):
++        a = 2.0 * math.pi * k / segs
++        c, s = math.cos(a), math.sin(a)
++        vs.append((r_in * c, r_in * s, 0.0))
++        vs.append((r_out * c, r_out * s, 0.0))
++    for k in range(segs):
++        k2 = (k + 1) % segs
++        fs.append((2 * k, 2 * k + 1, 2 * k2 + 1, 2 * k2))
++    me.from_pydata(vs, [], fs)
++    me.materials.append(mat_obj)
++    return me
++
++
++def _build_world_weather():
++    import random as _rnd
++    wmode = data.get("weather")
++    if not wmode:
++        return
++    WEATHER_STATE["mode"] = wmode
++    rng = _rnd.Random(26026)
++    for _ob in bpy.data.objects:
++        if _ob.type == "LIGHT" and _ob.data.type == "SUN":
++            WEATHER_STATE["sun_ob"] = _ob
++            WEATHER_STATE["sun_base"] = float(_ob.data.energy)
++            break
++
++    if wmode in ("storm_rain", "crimson_tempest"):
++        is_crim = wmode == "crimson_tempest"
++        r_col = "#fda4af" if is_crim else "#bae6fd"
++        rain_m = bsets.emit_mat("wx_rain_streak", r_col, 1.55)
++        # Batch 150 slanted 3D rain needles into 2 vertically-tiled 3D volume meshes (2 draw calls instead of 150!)
++        vs_r, fs_r = [], []
++        dx_t, dz_t = -0.11, 0.62
++        hw = 0.013
++        for _rk in range(75):
++            rx0 = rng.uniform(-22.0, 22.0)
++            ry0 = rng.uniform(-22.0, 22.0)
++            rz0 = rng.uniform(0.0, 18.0)
++            b_i = len(vs_r)
++            vs_r.extend([
++                (rx0 - hw, ry0 - hw, rz0), (rx0 + hw, ry0 - hw, rz0),
++                (rx0 + hw, ry0 + hw, rz0), (rx0 - hw, ry0 + hw, rz0),
++                (rx0 - hw + dx_t, ry0 - hw, rz0 + dz_t), (rx0 + hw + dx_t, ry0 - hw, rz0 + dz_t),
++                (rx0 + hw + dx_t, ry0 + hw, rz0 + dz_t), (rx0 - hw + dx_t, ry0 + hw, rz0 + dz_t),
++            ])
++            fs_r.extend([
++                (b_i, b_i + 1, b_i + 5, b_i + 4), (b_i + 1, b_i + 2, b_i + 6, b_i + 5),
++                (b_i + 2, b_i + 3, b_i + 7, b_i + 6), (b_i + 3, b_i, b_i + 4, b_i + 7),
++            ])
++        rain_vol_me = bpy.data.meshes.new("wx_rain_vol_me")
++        rain_vol_me.from_pydata(vs_r, [], fs_r)
++        rain_vol_me.materials.append(rain_m)
++        for tile_idx in (0, 1):
++            ob = bpy.data.objects.new(f"wx_rain_vol_{tile_idx}", rain_vol_me)
++            scene.collection.objects.link(ob)
++            ob.visible_shadow = False
++            WEATHER_STATE["particles"].append((ob, 0.0, 0.0, tile_idx * 18.0, 24.0))
++
++        rip_m = bsets.emit_mat("wx_rain_ripple", "#e0f2fe" if not is_crim else "#fecdd3", 1.35, alpha=0.44)
++        rip_me = _ring_mesh("wx_rip_me", 0.36, 0.44, 12, rip_m)
++        for k in range(16):
++            ob = bpy.data.objects.new(f"wx_rip_{k}", rip_me)
++            scene.collection.objects.link(ob)
++            ob.visible_shadow = False
++            WEATHER_STATE["ripples"].append((
++                ob, rng.uniform(-16.0, 16.0), rng.uniform(-14.0, 10.0), rng.uniform(0.0, 1.0),
++            ))
++
++        # 3 Towering Full-Sky Jagged 3D Lightning Bolt Trees in the distant mountain sky!
++        bolt_m = bsets.emit_mat("wx_sky_bolt", "#f0f9ff" if not is_crim else "#ffe4e6", 7.5)
++        for b_idx, (bx, by, b_seed) in enumerate(((-36.0, -96.0, 0.2), (28.0, -104.0, 1.5), (-4.0, -112.0, 2.7))):
++            B_BLT = bsets.Batch(f"wx_bolt_{b_idx}")
++            cx, cz = bx, 46.0
++            for seg in range(9):
++                nx = cx + rng.uniform(-3.6, 3.6)
++                nz = cz - 4.8
++                mx, mz = (cx + nx) * 0.5, (cz + nz) * 0.5
++                ang = math.degrees(math.atan2(nx - cx, cz - nz))
++                B_BLT.box((mx, by, mz), (0.55, 0.55, 5.4), bolt_m)
++                if seg in (2, 5):
++                    B_BLT.box((mx + (3.2 if seg == 2 else -3.2), by, mz - 1.8), (0.32, 0.32, 4.2), bolt_m)
++                cx, cz = nx, nz
++            bobjs = B_BLT.build(shadows=False)
++            for o in bobjs:
++                o.visible_shadow = False
++                o.hide_render = False
++                o.scale = (0.0, 0.0, 0.0)
++            WEATHER_STATE["bolts"].append((bobjs, b_seed))
++
++    elif wmode in ("abyss_ash", "golden_dawn"):
++        is_ash = wmode == "abyss_ash"
++        m1 = bsets.emit_mat("wx_mote_a", "#fbbf24" if is_ash else "#fef08a", 3.2 if is_ash else 2.8)
++        vs_m, fs_m = [], []
++        hs = 0.042
++        span_z = 14.0
++        for _mk in range(70):
++            mx0 = rng.uniform(-21.0, 21.0)
++            my0 = rng.uniform(-21.0, 21.0)
++            mz0 = rng.uniform(0.0, span_z)
++            b_i = len(vs_m)
++            vs_m.extend([
++                (mx0 - hs, my0 - hs, mz0 - hs), (mx0 + hs, my0 - hs, mz0 - hs),
++                (mx0 + hs, my0 + hs, mz0 - hs), (mx0 - hs, my0 + hs, mz0 - hs),
++                (mx0 - hs, my0 - hs, mz0 + hs), (mx0 + hs, my0 - hs, mz0 + hs),
++                (mx0 + hs, my0 + hs, mz0 + hs), (mx0 - hs, my0 + hs, mz0 + hs),
++            ])
++            fs_m.extend([
++                (b_i, b_i + 3, b_i + 2, b_i + 1), (b_i + 4, b_i + 5, b_i + 6, b_i + 7),
++                (b_i, b_i + 1, b_i + 5, b_i + 4), (b_i + 1, b_i + 2, b_i + 6, b_i + 5),
++                (b_i + 2, b_i + 3, b_i + 7, b_i + 6), (b_i + 3, b_i, b_i + 4, b_i + 7),
++            ])
++        mote_vol_me = bpy.data.meshes.new("wx_mote_vol_me")
++        mote_vol_me.from_pydata(vs_m, [], fs_m)
++        mote_vol_me.materials.append(m1)
++        for tile_idx in (0, 1):
++            ob = bpy.data.objects.new(f"wx_mote_vol_{tile_idx}", mote_vol_me)
++            scene.collection.objects.link(ob)
++            ob.visible_shadow = False
++            WEATHER_STATE["particles"].append((ob, 0.0, 0.0, tile_idx * span_z, 2.2 if is_ash else 0.9))
++
++        if not is_ash:
++            ray_m = bsets.emit_mat("wx_godray", "#fde68a", 0.92, alpha=0.048)
++            ray_me = _prism_mesh("wx_godray_me", 3.8, 0.35, 40.0, ray_m)
++            for k, (rx, ry) in enumerate(((-17.0, -16.0), (-7.0, -20.0), (4.5, -18.0), (16.5, -15.0),
++                                          (-13.5, -9.0), (13.5, -9.0))):
++                ob = bpy.data.objects.new(f"wx_ray_{k}", ray_me)
++                scene.collection.objects.link(ob)
++                ob.visible_shadow = False
++                ob.location = (rx, ry, 17.5)
++                ob.rotation_euler = (math.radians(18.0), math.radians(24.0), math.radians(-14.0))
++
++
++def _update_world_weather(t_now, cam_tgt):
++    wmode = WEATHER_STATE["mode"]
++    if not wmode:
++        return
++    cx = cam_tgt[0] if cam_tgt else 0.0
++    cy = cam_tgt[1] if cam_tgt else 0.0
++    if wmode in ("storm_rain", "crimson_tempest"):
++        fall = (24.0 * t_now) % 18.0
++        drift_x = -((3.2 * t_now) % 8.0) + 4.0
++        for _tile_idx, (ob, _x0, _y0, z_off, _spd) in enumerate(WEATHER_STATE["particles"]):
++            ob.location = (cx + drift_x, cy, z_off - fall)
++        for ob, rx, ry, ph in WEATHER_STATE["ripples"]:
++            u = (t_now * 2.4 + ph) % 1.0
++            if u > 0.86:
++                ob.scale = (0.0, 0.0, 0.0)
++            else:
++                sc = 0.20 + 1.15 * u
++                ob.location = (cx * 0.45 + rx, cy * 0.45 + ry, 0.045)
++                ob.scale = (sc, sc, 1.0)
++        for bobjs, b_seed in WEATHER_STATE["bolts"]:
++            cyc = (t_now + b_seed) % 3.2
++            on_b = (0.0 <= cyc < 0.11) or (0.18 <= cyc < 0.25)
++            bsc = (1.0, 1.0, 1.0) if on_b else (0.0, 0.0, 0.0)
++            for o in bobjs:
++                o.scale = bsc
++    elif wmode in ("abyss_ash", "golden_dawn"):
++        span_z = 14.0
++        spd = 2.2 if wmode == "abyss_ash" else 0.9
++        rise = (spd * t_now) % span_z
++        swirl_x = 1.1 * math.sin(t_now * 1.1)
++        swirl_y = 0.8 * math.cos(t_now * 0.9)
++        for _tile_idx, (ob, _x0, _y0, z_off, _s) in enumerate(WEATHER_STATE["particles"]):
++            ob.location = (cx + swirl_x, cy + swirl_y, (z_off + rise) - span_z)
++
++
++_build_head_tags_3d()
++_build_world_weather()
++
++# Precompute per-cut bystander lens-blocking hides so crowd actors in 16-20 cast scenes never block medium/close shots
++ACTOR_SHOT_HIDE = set()
++_ASPECT_RATIO = 16.0 / 9.0 if os.environ.get("TSE_ASPECT") == "16:9" else 9.0 / 16.0
++for _fr in frames:
++    _cut = _fr.get("cut", 0)
++    _cp = Vector(_fr["cam"]["pos"])
++    _tg_raw = _fr["cam"].get("target")
++    if not _tg_raw:
++        continue
++    _ct = Vector(_tg_raw)
++    _ray = _ct - _cp
++    _rlen = _ray.length
++    if _rlen < 1.2:
++        continue
++    _ru = _ray / _rlen
++    _tan_v = math.tan(math.radians(_fr["cam"].get("fov", 38.0)) * 0.5)
++    _tan_h = _tan_v * _ASPECT_RATIO
++    for _anm, _ast in _fr["actors"].items():
++        if (_anm, _cut) in ACTOR_SHOT_HIDE or not _ast.get("vis", True):
++            continue
++        _achest = Vector((_ast["loc"][0], _ast["loc"][1], _ast["loc"][2] + 3.2))
++        if (_achest - _ct).length < 2.45:
++            continue
++        _v = _achest - _cp
++        _cdist = _v.length
++        _proj = _v.dot(_ru)
++        if _cdist < 3.45 and (_rlen - _cdist) > 1.8:
++            ACTOR_SHOT_HIDE.add((_anm, _cut))
++        elif 0.15 < _proj < min(_rlen - 1.85, _rlen * 0.70) and _cdist < 9.2:
++            _perp_vec = _v - _ru * _proj
++            _horiz = math.hypot(_perp_vec.x, _perp_vec.y)
++            if _horiz < (_proj * _tan_h * 0.92 + 1.75):
++                ACTOR_SHOT_HIDE.add((_anm, _cut))
++
++
++TAG_MAX_PER_FRAME = int(os.environ.get("TAG_MAX", "5"))
++TAG_DECISION = {}     # (cut, actor, tag text) -> shown?  decided once per shot so tags never flicker mid-shot
++
++
++def _place_head_tags(cands, cam_d, cam_pos, cut=0):
++    """Greedy screen-space declutter: rank tags (newly popped first, then bigger/main-cast, then nearer), project
++    each tag's rectangle with the shot camera, and hide any tag that would overlap one already placed (or exceed
++    TAG_MAX_PER_FRAME). The decision is cached per shot."""
++    if not cands:
++        return
++    tg = cam_d.get("target")
++    fov = float(cam_d.get("fov", 50.0))
++    aspect = scene.render.resolution_x / max(1.0, float(scene.render.resolution_y))
++    placed = []
++    if tg is not None:
++        fwd = (Vector(tg) - cam_pos).normalized()
++        right = fwd.cross(Vector((0.0, 0.0, 1.0)))
++        right = right.normalized() if right.length > 1e-6 else Vector((1.0, 0.0, 0.0))
++        up = right.cross(fwd)
++        th = math.tan(math.radians(fov) / 2.0)
++    order = sorted(cands, key=lambda c: (0 if c[1].get("pop") else 1, -round(float(c[1].get("scale", 1.0)), 2), c[6]))
++    for name, ent, grp, tpos, d_cam, sc, cdist in order:
++        key = (cut, name, str(ent.get("text", "")))
++        ok = len(placed) < TAG_MAX_PER_FRAME
++        rect = None
++        if ok and tg is not None:
++            rel = tpos - cam_pos
++            depth = rel.dot(fwd)
++            if depth <= 0.3:
++                ok = False
++            else:
++                cx = rel.dot(right) / (depth * th * aspect)
++                cy = rel.dot(up) / (depth * th)
++                half_w = 0.5 * max(1.35, min(6.2, len(str(ent.get("text", ""))) * 0.245)) * sc / (depth * th * aspect)
++                half_h = 0.42 * sc / (depth * th)
++                rect = (cx - half_w, cy - half_h, cx + half_w, cy + half_h)
++                for r in placed:
++                    if rect[0] < r[2] + 0.02 and rect[2] > r[0] - 0.02 and rect[1] < r[3] + 0.015 and rect[3] > r[1] - 0.015:
++                        ok = False
++                        break
++        if key in TAG_DECISION:
++            ok = TAG_DECISION[key] and (rect is None or len(placed) < TAG_MAX_PER_FRAME)
++        else:
++            TAG_DECISION[key] = ok
++        if ok:
++            if rect is not None:
++                placed.append(rect)
++            grp.location = tpos
++            horiz = max(0.5, math.hypot(d_cam.x, d_cam.y))
++            d_clamped = Vector((d_cam.x, d_cam.y, max(-0.38 * horiz, min(0.38 * horiz, d_cam.z))))
++            grp.rotation_quaternion = d_clamped.to_track_quat("Z", "Y")
++            grp.scale = (sc, sc, sc)
++        else:
++            grp.scale = (0.0, 0.0, 0.0)
++            grp.location = (0.0, 0.0, -999.0)
++
++
+ # visibility of children follows root via a handler (hide_render does not inherit)
+ def _apply_frame(scn, *_):
+     i = max(0, min(len(frames) - 1, scn.frame_current - 1))
+     fr = frames[i]
++    cut_now = fr.get("cut", 0)
++    t_now = (scn.frame_current - 1) / data["fps"]
++    t_act = float(fr.get("t_act", t_now))
++    t_wx = float(fr.get("t_wx", t_now))
++    flash_amt = float(fr.get("flash", 0.0))
++    scn.view_settings.exposure = float(LOOK.get("exposure", 0.0)) + flash_amt * 1.35
++    cam_pos = Vector(fr["cam"]["pos"])
++    tg_raw = fr["cam"].get("target")
++    cam_rlen = (Vector(tg_raw) - cam_pos).length if tg_raw else 20.0
++    _tag_cands = []
+     for name, st in fr["actors"].items():
+-        vis = st.get("vis", True)
++        vis = st.get("vis", True) and ((name, cut_now) not in ACTOR_SHOT_HIDE)
++        want_hide = not vis
+         for ob in rigs[name]["collection"].objects:
+-            ob.hide_render = not vis
+-        t_now = (scn.frame_current - 1) / data["fps"]
++            if ob.hide_render != want_hide:
++                ob.hide_render = want_hide
+         for objs, t0, t1 in HELD.get(name, []):
+-            show = vis and t0 <= t_now <= t1
++            hide_h = not (vis and t0 <= t_act <= t1)
+             for o in objs:
+-                o.hide_render = not show
++                if o.hide_render != hide_h:
++                    o.hide_render = hide_h
++        if name in HEAD_TAGS_3D:
++            entries_built = HEAD_TAGS_3D[name]
++            active_idx = 0
++            for idx_e, (ent, _grp, _cobjs, _ph) in enumerate(entries_built):
++                if ent["t"] <= t_act + 1e-4:
++                    active_idx = idx_e
++            lx, ly, lz = st["loc"]
++            act_cam_d = (Vector((lx, ly, lz + 3.5)) - cam_pos).length
++            tag_depth_ok = (cam_rlen >= 10.5) or (act_cam_d <= cam_rlen + 3.6)
++            for idx_e, (ent, grp, _cobjs, ph) in enumerate(entries_built):
++                show_t = vis and tag_depth_ok and (idx_e == active_idx)
++                if show_t:
++                    hz = lz + ACTOR_HEAD_TOP.get(name, 5.3) + 0.72 + 0.055 * math.sin(t_act * 2.7 + ph)
++                    tpos = Vector((lx, ly, hz))
++                    d_cam = cam_pos - tpos
++                    cdist = max(3.5, d_cam.length)
++                    sc = float(ent.get("scale", 1.0)) * max(0.76, min(1.32, cdist / 14.0))
++                    if ent.get("pop") and 0.0 <= (t_act - ent["t"]) < 0.34:
++                        u_p = (t_act - ent["t"]) / 0.34
++                        sc *= (0.25 + 1.07 * math.sin(math.pi * min(1.0, u_p * 0.78))) if u_p < 0.65 else (1.0 + 0.24 * (1.0 - u_p) / 0.35)
++                    _tag_cands.append((name, ent, grp, tpos, d_cam, sc, cdist))
++                else:
++                    grp.scale = (0.0, 0.0, 0.0)
++                    grp.location = (0.0, 0.0, -999.0)
+         if name in HOLES:
+             root, objs = HOLES[name]
+             depth = -st["loc"][2]
+             show = vis and depth > 0.08
++            hide_hole = not show
+             for o in objs:
+-                o.hide_render = not show
++                if o.hide_render != hide_hole:
++                    o.hide_render = hide_hole
+             if show:
+                 rad = 1.35 + 0.25 * min(1.0, depth / 2.0) + 0.25 * st.get("girth", 0.0)
+                 root.location = (st["loc"][0], st["loc"][1], HOLE_Z.get((name, scn.frame_current), 0.0))
+                 root.scale = (rad, rad, 1.0)
+         if name in BUGS:
+-            _bug_update(name, st, vis, t_now)
++            _bug_update(name, st, vis, t_act)
+         if name in BELLY:
+             g = st.get("girth", 0.0)
+-            BELLY[name].hide_render = (not vis) or g < 0.03
+-            BELLY[name].scale = (1.0 + 0.22 * g, 1.0 + 1.25 * g, 0.92 - 0.05 * g)   # x wide, y = belly out
++            hide_b = (not vis) or g < 0.03
++            if BELLY[name].hide_render != hide_b:
++                BELLY[name].hide_render = hide_b
++            if not hide_b:
++                BELLY[name].scale = (1.0 + 0.22 * g, 1.0 + 1.25 * g, 0.92 - 0.05 * g)   # x wide, y = belly out
+         fn = st.get("face")
+         if name in face_nodes:
+             node, orig = face_nodes[name]
+-            node.image = (face_image(fn) if fn else None) or orig   # None = the avatar's own face
++            tgt_img = (face_image(fn) if fn else None) or orig   # None = the avatar's own face
++            if node.image != tgt_img:
++                node.image = tgt_img
++    _place_head_tags(_tag_cands, fr["cam"], cam_pos, cut_now)
++    _update_world_weather(t_wx, fr["cam"].get("target"))
+     bsets.update_effects(scn.frame_current, data, fr)
+     bsets.update_cutaways(fr["cam"]["pos"], fr["cam"].get("target"))
+-    bsets.apply_shot_hides(fr.get("cut", 0), (scn.frame_current - 1) / data["fps"])   # per shot, never mid-shot
++    bsets.apply_shot_hides(fr.get("cut", 0), t_act)   # per shot, never mid-shot
+ 
+ 
+ bsets.build_effects(data)
++import blender_vfx  # noqa: E402
++blender_vfx.build_vfx(data)
+ bsets.precompute_shot_hides(frames, data["fps"])
+ HOLE_Z = {}                         # (actor, frame) -> floor height under that actor's hole
+ for _fi, _fr in enumerate(frames):
+@@ -613,13 +1188,18 @@ for _fi, _fr in enumerate(frames):
+             HOLE_Z[(_n, _fi + 1)] = _ground_z(_st["loc"][0], _st["loc"][1])
+ bpy.app.handlers.frame_change_pre.append(_apply_frame)
+ 
+-# linear interpolation between the per-frame keys (motion blur samples between frames)
++# linear interpolation between the per-frame keys + strip constant hide_render fcurves that dirty depsgraph
+ for ob in list(bpy.data.objects) + [cam.data]:
+     ad = getattr(ob, "animation_data", None)
+     if ad and ad.action:
+         try:
+-            for fc in ad.action.fcurves:
++            for fc in list(ad.action.fcurves):
+                 if fc.data_path == "hide_render":
++                    vals = {round(kp.co[1]) for kp in fc.keyframe_points}
++                    if len(vals) <= 1:
++                        if vals:
++                            ob.hide_render = bool(next(iter(vals)))
++                        ad.action.fcurves.remove(fc)
+                     continue
+                 for kp in fc.keyframe_points:
+                     kp.interpolation = "LINEAR"
+@@ -635,6 +1215,37 @@ for ob in list(bpy.data.objects) + [cam.data]:
+                             for kp in fc.keyframe_points:
+                                 kp.interpolation = "LINEAR"
+ 
++try:
++    scene.render.use_persistent_data = True
++except Exception:
++    pass
++
++if (os.environ.get("CPU_FAST") or os.environ.get("CINEMA_HQ")) and not os.environ.get("GPU_HQ"):
++    scene.render.use_compositing = False
++    scene.view_settings.exposure = float(LOOK.get("exposure", 0.0))
++    scene.render.image_settings.compression = 15
++    for _m in bpy.data.materials:
++        if not _m.use_nodes or _m.get("keep_shader"):
++            continue
++        _nt = _m.node_tree
++        _bsdf = next((n for n in _nt.nodes if n.type == "BSDF_PRINCIPLED"), None)
++        if _bsdf:
++            for _lnk in list(_nt.links):
++                if _lnk.to_node == _bsdf and _lnk.to_socket.name == "Normal":
++                    _nt.links.remove(_lnk)
++            _ramps = [n for n in _nt.nodes if n.type == "VALTORGB"]
++            if _ramps and any(n.type == "TEX_NOISE" for n in _nt.nodes):
++                _c0 = _ramps[0].color_ramp.elements[0].color
++                _c1 = _ramps[0].color_ramp.elements[-1].color
++                for _lnk in list(_nt.links):
++                    if _lnk.to_node == _bsdf and _lnk.to_socket.name == "Base Color":
++                        _nt.links.remove(_lnk)
++                _bsdf.inputs["Base Color"].default_value = tuple((_c0[k] + _c1[k]) * 0.5 for k in range(4))
++    if scene.world and scene.world.use_nodes:
++        for _wn in scene.world.node_tree.nodes:
++            if _wn.type == "TEX_NOISE":
++                _wn.inputs["Detail"].default_value = 1.5 if os.environ.get("CINEMA_HQ") else 1.0
++
+ os.makedirs(outdir, exist_ok=True)
+ scene.render.filepath = os.path.join(outdir, "")
+ scene.render.use_file_extension = True
+diff --git a/bounce/render/creatures.py b/bounce/render/creatures.py
+index 58ae6df..f250733 100644
+--- a/bounce/render/creatures.py
++++ b/bounce/render/creatures.py
+@@ -16,7 +16,8 @@ import math
+ 
+ import proplib
+ 
+-STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper")
++STYLES = ("beetle", "ladybug", "firefly", "cootie", "queen", "dog", "gatekeeper",
++          "abyss_titan", "astral_wisp", "iron_drake")
+ 
+ 
+ def _eyes(k, x0, y, z, r=0.32, angry=False):
+@@ -194,6 +195,78 @@ def gatekeeper(k, pose="down", red=False):
+             piv.rotation_euler = (math.radians(6), math.radians(sx * 6), 0)
+ 
+ 
++def abyss_titan(k, pose="down", crimson=False):
++    """Horned obsidian-violet Abyssal Dungeon Colossus (scale 2.2..3.8 = 16..28 studs tall)."""
++    import bpy
++    obs, obs2 = "#161426", "#25213d"
++    glow = "#ff2e55" if crimson else "#a855f7"
++    core = "#fbbf24" if crimson else "#38bdf8"
++    for sx in (-1, 1):
++        k.box((1.25, 1.35, 2.5), (sx * 0.85, -0.1, 1.35), obs, rough=0.45, bevel=0.12)
++        k.box((1.55, 1.95, 0.62), (sx * 0.85, 0.16, 0.31), obs2, rough=0.45, bevel=0.12)
++        k.box((0.75, 0.14, 0.10), (sx * 0.85, 0.62, 1.65), glow, emit=4.0, rough=0.2, bevel=0.0)
++    k.box((3.0, 1.6, 0.95), (0, -0.1, 2.95), obs2, rough=0.45, bevel=0.15)
++    k.box((4.0, 2.2, 3.0), (0, 0.1, 4.8), obs, rot=(8, 0, 0), rough=0.42, bevel=0.2)
++    k.sphere(0.62, (0, 1.15, 4.85), core, scale=(1.0, 0.45, 1.2), emit=4.5, rough=0.15)
++    for sx in (-1, 1):
++        k.box((1.7, 2.0, 0.65), (sx * 1.85, 0.0, 6.35), obs2, rough=0.4, bevel=0.14)
++        k.cyl(0.28, 1.35, (sx * 2.25, -0.1, 7.05), glow, r2=0.02, sides=6, rot=(0, sx * 24, 0), emit=2.8, bevel=0.0)
++    k.box((2.1, 1.9, 1.75), (0, 0.72, 6.95), obs2, rough=0.42, bevel=0.18)
++    for sx in (-1, 1):
++        k.box((0.62, 0.14, 0.28), (sx * 0.52, 1.70, 7.05), glow, emit=9.5, rough=0.2, bevel=0.03)
++        k.cyl(0.24, 1.45, (sx * 0.88, 0.85, 8.15), "#eab308" if crimson else "#c084fc", r2=0.02, sides=8,
++              rot=(-18, sx * 22, 0), emit=1.8, bevel=0.0)
++    for sx, nm in ((-1, "L"), (1, "R")):
++        piv = bpy.data.objects.new("at_arm_" + nm, None)
++        bpy.context.scene.collection.objects.link(piv)
++        piv.parent = k.root
++        piv.location = (sx * 2.45, 0.2, 6.1)
++        parts = [
++            k.box((1.15, 1.15, 2.8), (0, 0, -1.4), obs, rough=0.45, bevel=0.12),
++            k.box((1.25, 1.25, 2.6), (0, 0.06, -4.0), obs2, rough=0.42, bevel=0.12),
++            k.box((1.65, 1.45, 1.3), (0, 0.12, -5.9), obs, rough=0.42, bevel=0.14),
++            k.box((0.75, 0.14, 0.12), (0, 0.66, -3.2), glow, emit=3.8, rough=0.2, bevel=0.0),
++        ]
++        for o in parts:
++            loc = o.location.copy()
++            o.parent = piv
++            o.location = loc
++        if pose == "reach":
++            piv.rotation_euler = (math.radians(92), 0, math.radians(sx * 6))
++        elif pose == "wide":
++            piv.rotation_euler = (math.radians(-15), math.radians(sx * 92), 0)
++        else:
++            piv.rotation_euler = (math.radians(8), math.radians(sx * 8), 0)
++
++
++def astral_wisp(k, awakened=False):
++    """Star-Eater Familiar 'Pip': adorable glowing cyan-gold starlight wisp (or radiant golden phoenix spirit when awakened)."""
++    body_col = "#fde047" if awakened else "#38bdf8"
++    halo_col = "#fb7185" if awakened else "#fde047"
++    k.sphere(0.85, (0, 0, 1.35), body_col, scale=(1.05, 1.12, 0.98), emit=2.6, rough=0.15)
++    k.torus(1.08, 0.06, (0, 0, 1.35), halo_col, rot=(18, -14, 0), emit=3.2, rough=0.15)
++    k.cyl(0.20, 0.55, (0, -0.1, 2.28), halo_col, r2=0.02, sides=6, emit=3.0, bevel=0.0)
++    _eyes(k, 0.30, 0.78, 1.42, r=0.26, angry=False)
++    _wings(k, 0.48, -0.12, 1.55, 2.1 if not awakened else 3.4, 1.2 if not awakened else 1.8,
++           color="#fef08a" if awakened else "#bae6fd", emit=1.6, tilt=22)
++
++
++def iron_drake(k):
++    """Armored crimson-gold winged wyvern/drake Soul Beast for rival summoners (use scale 1.8..2.6)."""
++    crimson, gold, dark = "#b91c1c", "#facc15", "#1e1b2e"
++    k.box((2.1, 3.2, 1.6), (0, -0.2, 1.75), crimson, bevel=0.35, rough=0.35)
++    k.box((1.6, 2.8, 0.45), (0, -0.1, 2.62), gold, bevel=0.12, rough=0.25)
++    k.box((0.95, 2.4, 0.75), (0, -2.6, 1.45), crimson, rot=(-16, 0, 0), bevel=0.2, rough=0.35)
++    k.cyl(0.32, 0.95, (0, -3.9, 1.15), gold, r2=0.03, sides=6, rot=(-72, 0, 0), emit=1.2, bevel=0.0)
++    k.box((1.55, 1.65, 1.45), (0, 1.85, 2.55), crimson, bevel=0.28, rough=0.35)
++    k.box((1.15, 1.20, 0.75), (0, 2.95, 2.30), dark, bevel=0.18, rough=0.4)
++    _eyes(k, 0.46, 2.58, 2.78, r=0.30, angry=True)
++    for sx in (-1, 1):
++        k.cyl(0.18, 1.15, (sx * 0.55, 1.55, 3.55), gold, r2=0.02, sides=6, rot=(-28, sx * 18, 0), emit=1.0, bevel=0.0)
++    _legs(k, dark, n=2, half_w=1.05, ys=(0.85, -0.95), z=1.0, thick=0.34, reach=1.1)
++    _wings(k, 0.75, -0.1, 2.65, 3.8, 2.1, color="#fca5a5", emit=0.55, tilt=24)
++
++
+ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0):
+     style, _, arg = str(style_spec).partition(":")
+     k = proplib.Kit("bug_" + style)
+@@ -212,6 +285,13 @@ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0):
+     elif style == "gatekeeper":                      # "gatekeeper", "gatekeeper:reach", "gatekeeper:wide:red"
+         opts = arg.split(":") if arg else []
+         gatekeeper(k, pose=next((o for o in opts if o in ("down", "reach", "wide")), "down"), red="red" in opts)
++    elif style == "abyss_titan":                     # "abyss_titan", "abyss_titan:reach", "abyss_titan:wide:red"
++        opts = arg.split(":") if arg else []
++        abyss_titan(k, pose=next((o for o in opts if o in ("down", "reach", "wide")), "down"), crimson="red" in opts)
++    elif style == "astral_wisp":                     # "astral_wisp" or "astral_wisp:awakened"
++        astral_wisp(k, awakened=(arg == "awakened"))
++    elif style == "iron_drake":
++        iron_drake(k)
+     else:
+         raise ValueError("unknown creature style %r" % style_spec)
+     k.root.location = loc
+@@ -222,3 +302,4 @@ def build(style_spec, loc=(0, 0, 0), yaw=0.0, scale=1.0):
+ 
+ def is_bug(style_spec):
+     return str(style_spec).partition(":")[0] in STYLES
++
+diff --git a/bounce/render/proplib.py b/bounce/render/proplib.py
+index 87e808e..f80d05e 100644
+--- a/bounce/render/proplib.py
++++ b/bounce/render/proplib.py
+@@ -613,10 +613,181 @@ BUILDERS = {name: fn for name, fn in globals().items() if callable(fn) and name
+     "rocking_chair shelf_photo sandbox slide jungle_gym exam_bed medical_cabinet maze_door maze_slab door_leaf "
+     "statue_broken puddle fallen_slab map_paper map_stack map_pile pizza_box_open finish_ribbon").split()}
+ 
++FORMA_GLBS = {
++    "trophy", "megaphone", "anchor", "gold_boots", "laundry_basket",
++    "alarm_clock", "lifebuoy", "gavel", "hoverboard", "plunger",
++    # Forma emissive VFX props (townvid/shared/build_forma_vfx.py)
++    "fx_impact_star", "fx_shockwave", "fx_aura", "fx_speed_lines", "fx_lightning",
++    "fx_energy_orb", "fx_rain_cloud", "fx_hearts", "fx_dizzy_stars", "fx_sound_wave", "fx_wings", "fx_cape",
++    # Forma 3D romantic VFX & story props (townvid/shared/build_forma_romance.py)
++    "fx_puffy_hearts", "fx_sakura_swirl", "fx_broken_heart", "fx_teardrops", "fx_rain_curtain", "fx_starlight_halo",
++    "love_letter", "rose_bouquet", "red_umbrella", "paper_plane", "music_box",
++    # Forma 3D Christmas VFX, R6 Wearables & Hero Story Props (townvid/shared/build_forma_christmas.py)
++    "fx_snowfall", "fx_xmas_fairy_swirl", "fx_frost_broken_heart", "fx_bell_chime_rings",
++    "santa_hat", "winter_scarf", "reindeer_antlers",
++    "snow_globe", "gift_box_gold", "cocoa_mug", "star_ornament", "holiday_lantern", "silver_sleigh_bell",
++    # Forma 3D Action & Magical Arsenal, Relics, Wearables & Spell VFX (townvid/shared/build_forma_magic.py)
++    "shadow_katana", "astral_greatsword", "rusty_katana", "arcane_grimoire", "blank_grimoire",
++    "elder_mana_staff", "chrono_pocketwatch", "alchemy_elixir", "soul_beast_egg", "spirit_shield",
++    "dragon_crown", "hunter_cloak",
++    "fx_magic_circle_gold", "fx_magic_circle_violet", "fx_sword_slash_crescent", "fx_crimson_slash",
++    "fx_mana_pillar", "fx_arcane_beam", "fx_domain_dome", "fx_floating_swords", "fx_dragon_aura",
++    "fx_chrono_clockface", "fx_portal_gate", "fx_phoenix_wings",
++    # Forma 3D Korean Light Novel Arsenal, 3D System Holograms & Sakuga VFX (townvid/shared/build_forma_kr_novel.py)
++    "black_iron_greatsword", "sovereign_hwandudaedo", "sun_apostle_spear", "abyssal_monarch_cleaver",
++    "aegis_crystal_shield",
++    "fx_kr_system_window_blue", "fx_kr_system_window_gold", "fx_kr_system_window_red",
++    "fx_slash_arc_iron", "fx_slash_arc_sovereign", "fx_cross_slash_x",
++    "fx_ground_crater_burst", "fx_clash_spark_cone", "fx_sovereign_sword_ring",
++}
++
++MAGIC_GLOW_PROPS = {
++    "shadow_katana", "astral_greatsword", "rusty_katana", "arcane_grimoire", "blank_grimoire",
++    "elder_mana_staff", "chrono_pocketwatch", "alchemy_elixir", "soul_beast_egg", "spirit_shield",
++    "dragon_crown", "hunter_cloak",
++    "black_iron_greatsword", "sovereign_hwandudaedo", "sun_apostle_spear", "abyssal_monarch_cleaver",
++    "aegis_crystal_shield",
++}
++
++
++_GLB_PROTO_CACHE = {}
++
++
++def _clone_glb_cached(filepath, root_name, post_init_fn=None):
++    import os
++    entry = _GLB_PROTO_CACHE.get(filepath)
++    if not entry or any(it[0].name not in bpy.data.objects for it in entry):
++        before = set(bpy.data.objects)
++        ext = os.path.splitext(filepath)[1].lower()
++        if ext in (".glb", ".gltf"):
++            if hasattr(bpy.ops, "import_scene") and hasattr(bpy.ops.import_scene, "gltf"):
++                bpy.ops.import_scene.gltf(filepath=filepath)
++            else:
++                bpy.ops.wm.gltf_import(filepath=filepath)
++        elif ext == ".obj":
++            if hasattr(bpy.ops.wm, "obj_import"):
++                bpy.ops.wm.obj_import(filepath=filepath)
++            else:
++                bpy.ops.import_scene.obj(filepath=filepath)
++        else:
++            raise ValueError("Unsupported 3D asset extension: %s" % filepath)
++        added = [o for o in bpy.data.objects if o not in before]
++        if post_init_fn is not None:
++            post_init_fn(added)
++        added_set = set(added)
++        entry = []
++        for idx_o, o in enumerate(added):
++            o.name = "_proto_%s_%d" % (os.path.basename(filepath), idx_o)
++            p_idx = added.index(o.parent) if o.parent in added_set else None
++            entry.append((
++                o, p_idx, tuple(o.location), o.rotation_mode,
++                tuple(o.rotation_euler), tuple(o.rotation_quaternion),
++                tuple(o.scale), o.matrix_parent_inverse.copy(),
++            ))
++            o.hide_render = True
++            o.hide_viewport = True
++        _GLB_PROTO_CACHE[filepath] = entry
++
++    root = bpy.data.objects.new(root_name, None)
++    bpy.context.scene.collection.objects.link(root)
++    clones = []
++    for o, _p_idx, loc, rmode, reul, rquat, sc, _mpi in entry:
++        c = o.copy()
++        c.hide_render = False
++        c.hide_viewport = False
++        c.rotation_mode = rmode
++        c.location = loc
++        c.rotation_euler = reul
++        c.rotation_quaternion = rquat
++        c.scale = sc
++        bpy.context.scene.collection.objects.link(c)
++        clones.append(c)
++    for c, (_o, p_idx, _loc, _rmode, _reul, _rquat, _sc, mpi) in zip(clones, entry):
++        c.parent = clones[p_idx] if p_idx is not None else root
++        if p_idx is not None:
++            c.matrix_parent_inverse = mpi.copy()
++    return root, clones
++
++
++def _build_forma_glb(name, parent=None):
++    import os
++    glb = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "forma", name + ".glb"))
++    is_fx = name.startswith("fx_")
++    is_magic = name in MAGIC_GLOW_PROPS
++
++    def _init_forma(added):
++        seen_mats = set()
++        for o in added:
++            if (is_fx or is_magic) and getattr(o, "type", None) == "MESH":
++                for slot in o.material_slots:
++                    m = slot.material
++                    if m and m not in seen_mats:
++                        seen_mats.add(m)
++                        if is_fx:
++                            m["no_haze"] = True
++                        if m.use_nodes and m.node_tree:
++                            for nd in m.node_tree.nodes:
++                                if nd.type == "BSDF_PRINCIPLED":
++                                    ec = nd.inputs.get("Emission Color")
++                                    es = nd.inputs.get("Emission Strength")
++                                    if ec and es and sum(ec.default_value[:3]) > 0.08:
++                                        es.default_value = 2.25 if is_fx else 1.75
++
++    root, clones = _clone_glb_cached(glb, "prop_" + name, post_init_fn=_init_forma)
++    if is_fx:
++        for c in clones:
++            if getattr(c, "type", None) == "MESH":
++                c.visible_shadow = False
++    if parent is not None:
++        root.parent = parent
++    return root
++
++
++def kenney_holiday(glb_stem, loc=(0.0, 0.0, 0.0), yaw=0.0, scale=1.0, pitch=0.0, roll=0.0, occ=False, shadows=True):
++    """Place a CC0 3D model from Kenney's Holiday Kit (assets/kenney_holiday/Models/GLB format/<glb_stem>.glb)."""
++    import os
++    fname = glb_stem if glb_stem.endswith(".glb") else glb_stem + ".glb"
++    glb = os.path.abspath(
++        os.path.join(os.path.dirname(__file__), "..", "..", "assets", "kenney_holiday", "Models", "GLB format", fname)
++    )
++    root, clones = _clone_glb_cached(glb, "kenney_" + glb_stem)
++    if not shadows:
++        for c in clones:
++            if getattr(c, "type", None) == "MESH":
++                c.visible_shadow = False
++    root.location = loc
++    root.rotation_euler = (math.radians(pitch), math.radians(roll), math.radians(yaw))
++    root.scale = (scale, scale, scale)
++    if occ:
++        S.occluder([root])
++    return root
++
++
++def fantasy_cc0(rel_path, loc=(0.0, 0.0, 0.0), yaw=0.0, scale=1.0, pitch=0.0, roll=0.0, occ=False, shadows=True):
++    """Place a verified CC0 3D model (.glb / .gltf / .obj) from assets/fantasy_cc0/<rel_path>."""
++    import os
++    full = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "fantasy_cc0", rel_path))
++    stem = os.path.splitext(os.path.basename(rel_path))[0]
++    root, clones = _clone_glb_cached(full, "fcc0_" + stem)
++    if not shadows:
++        for c in clones:
++            if getattr(c, "type", None) == "MESH":
++                c.visible_shadow = False
++    root.location = loc
++    root.rotation_euler = (math.radians(pitch), math.radians(roll), math.radians(yaw))
++    root.scale = (scale, scale, scale) if isinstance(scale, (int, float)) else tuple(scale)
++    if occ:
++        S.occluder([root])
++    return root
++
+ 
+ def build(name, parent=None):
++    if name in FORMA_GLBS:
++        return _build_forma_glb(name, parent=parent)
+     k = Kit("prop_" + name)
+     BUILDERS[name](k)
+     if parent is not None:
+         k.root.parent = parent
+     return k.root
++
++
+diff --git a/bounce/render/setlib/north_pole.py b/bounce/render/setlib/north_pole.py
+index bfedb0e..edd989f 100644
+--- a/bounce/render/setlib/north_pole.py
++++ b/bounce/render/setlib/north_pole.py
+@@ -72,6 +72,9 @@ def build(rng, lk):
+         K.place("2593148613", (x, y, 0.0), yaw=-70, scale=1.1, occ=True)          # reindeer
+     K.place("11901972106", (-14.0, 9.0, 0.0), yaw=160, scale=0.8, occ=True)
+     K.place("125758123706494", (16.0, 10.0, 0.0), yaw=200, scale=0.7, occ=True)
++    for bx in (-9.0, 9.0):
++        K.place("park_bench", (bx, 2.5, 0.04), yaw=0, scale=0.92, occ=True)
++    S.point((0.0, -18.0, 9.0), "#ffd47a", 650.0, 1.5)
+     for x in (-34.0, 34.0):
+         K.place("lamp", (x, 4.6, 0.05), yaw=180, scale=0.9, occ=True)
+     for i in range(70):                                    # snowy pines all around, clear of the camera lane
+diff --git a/bounce/render/sets.py b/bounce/render/sets.py
+index 07ab880..0194caa 100644
+--- a/bounce/render/sets.py
++++ b/bounce/render/sets.py
+@@ -91,9 +91,147 @@ LOOKS["dusk"] = dict(          # sunset: orange-pink sky, low warm sun, long sha
+     clouds=[(0.5, "#d9879a"), (0.75, "#ffd2a8")])
+ LOOKS["aerial"] = dict(LOOKS["day"], haze=None,
+                        dof=((18.0, 0.0), (10.0, 0.0), (5.5, 0.0)))     # high aerials: no haze wash, no blur
++LOOKS["xmas_day"] = dict(
++    exposure=0.02, sat=1.12, contrast=0.05, lift=(0.0, 0.004, 0.012),
++    bloom=0.42, bloom_threshold=0.84, bloom_size=0.58,
++    haze=dict(color="#d8ecfa", start=55.0, scale=155.0, max=0.68),
++    dof=((18.0, 0.5), (10.0, 4.2), (5.5, 7.8)),
++    sun=dict(energy=2.65, elev=36.0, az=-42.0, color="#fff2dc", angle=2.4),
++    ambient=dict(color="#b6c6f5", strength=0.66),
++    sky=[(0.0, "#eaf5fd"), (0.07, "#b7def8"), (0.28, "#63acef"), (0.75, "#2d77df")],
++    clouds=[(0.5, "#d6e5f5"), (0.76, "#ffffff")],
++)
++LOOKS["xmas_eve"] = dict(
++    exposure=0.06, sat=1.18, contrast=0.07, lift=(0.012, 0.003, 0.008),
++    bloom=0.58, bloom_threshold=0.80, bloom_size=0.65,
++    haze=dict(color="#e69ba8", start=48.0, scale=135.0, max=0.68),
++    dof=((18.0, 1.2), (10.0, 5.5), (5.5, 9.5)),
++    sun=dict(energy=2.85, elev=13.0, az=-64.0, color="#ffb673", angle=2.8),
++    ambient=dict(color="#9d82dc", strength=0.58),
++    sky=[(0.0, "#ffd99e"), (0.05, "#ff9b6a"), (0.18, "#d95980"), (0.52, "#543d9c"), (1.0, "#191c4d")],
++    clouds=[(0.5, "#d887a0"), (0.75, "#ffd4ad")],
++)
++LOOKS["xmas_night"] = dict(
++    exposure=0.04, sat=1.16, contrast=0.09, lift=(0.0, 0.004, 0.014),
++    bloom=0.72, bloom_threshold=0.78, bloom_size=0.68,
++    haze=dict(color="#112238", start=34.0, scale=68.0, max=0.82),
++    dof=((18.0, 2.0), (10.0, 7.2), (5.5, 11.2)),
++    sun=dict(energy=2.45, elev=46.0, az=34.0, color="#cde0ff", angle=2.5),
++    ambient=dict(color="#4f63b8", strength=0.44),
++    night=True,
++)
++LOOKS["xmas_hearth"] = dict(
++    exposure=0.22, sat=1.12, contrast=0.05, lift=(0.018, 0.006, 0.002),
++    bloom=0.52, bloom_threshold=0.82, bloom_size=0.60,
++    haze=None,
++    dof=((16.0, 0.8), (10.0, 4.2), (5.5, 7.8)),
++    sun=dict(energy=0.0, elev=40.0, az=-30.0, color="#ffe8c8", angle=5.0, shadow=False),
++    ambient=dict(color="#f5dfd6", strength=0.62),
++    lights=1.0,
++)
++# Long-Form 16:9 Action & Magical Anime Lighting Presets (Ep21–Ep25)
++LOOKS["anime_day"] = dict(
++    exposure=0.04, sat=1.16, contrast=0.06, lift=(0.0, 0.004, 0.010),
++    bloom=0.48, bloom_threshold=0.82, bloom_size=0.60,
++    haze=dict(color="#cce8ff", start=62.0, scale=170.0, max=0.65),
++    dof=((18.0, 0.6), (10.0, 4.4), (5.5, 8.2)),
++    sun=dict(energy=2.85, elev=44.0, az=-36.0, color="#fff2d6", angle=2.2),
++    ambient=dict(color="#a9bcf7", strength=0.68),
++    sky=[(0.0, "#eef7ff"), (0.08, "#9fd4ff"), (0.32, "#4b9af0"), (0.85, "#1f5fd1")],
++    clouds=[(0.5, "#d8e9fc"), (0.75, "#ffffff")],
++)
++LOOKS["arcane_sanctum"] = dict(
++    exposure=0.18, sat=1.14, contrast=0.06, lift=(0.008, 0.004, 0.014),
++    bloom=0.58, bloom_threshold=0.80, bloom_size=0.62,
++    haze=dict(color="#2a2250", start=42.0, scale=110.0, max=0.55),
++    dof=((16.0, 0.8), (10.0, 4.5), (5.5, 8.5)),
++    sun=dict(energy=1.65, elev=48.0, az=-28.0, color="#ffe9c4", angle=4.5),
++    ambient=dict(color="#9aa8f2", strength=0.72),
++    lights=1.0,
++)
++LOOKS["abyss_violet"] = dict(
++    exposure=0.08, sat=1.18, contrast=0.08, lift=(0.008, 0.002, 0.018),
++    bloom=0.70, bloom_threshold=0.78, bloom_size=0.66,
++    haze=dict(color="#1d1238", start=36.0, scale=78.0, max=0.80),
++    dof=((18.0, 1.6), (10.0, 6.4), (5.5, 10.2)),
++    sun=dict(energy=2.95, elev=46.0, az=32.0, color="#dfd6ff", angle=2.6),
++    ambient=dict(color="#7b68d8", strength=0.54),
++    night=True,
++)
++LOOKS["crimson_eclipse"] = dict(
++    exposure=0.06, sat=1.18, contrast=0.08, lift=(0.014, 0.002, 0.008),
++    bloom=0.66, bloom_threshold=0.78, bloom_size=0.66,
++    haze=dict(color="#4a1832", start=44.0, scale=120.0, max=0.74),
++    dof=((18.0, 1.2), (10.0, 5.6), (5.5, 9.6)),
++    sun=dict(energy=3.05, elev=22.0, az=-52.0, color="#ff9d78", angle=2.8),
++    ambient=dict(color="#a978c8", strength=0.58),
++    sky=[(0.0, "#ff9e72"), (0.07, "#e0485c"), (0.24, "#8f1d45"), (0.60, "#3b1238"), (1.0, "#14081e")],
++    clouds=[(0.5, "#9c3b58"), (0.76, "#ffb48a")],
++)
++LOOKS["celestial_gold"] = dict(
++    exposure=0.06, sat=1.16, contrast=0.06, lift=(0.010, 0.006, 0.004),
++    bloom=0.56, bloom_threshold=0.80, bloom_size=0.62,
++    haze=dict(color="#ffe3ba", start=58.0, scale=160.0, max=0.62),
++    dof=((18.0, 0.8), (10.0, 4.8), (5.5, 8.8)),
++    sun=dict(energy=3.10, elev=26.0, az=-48.0, color="#ffe2a8", angle=2.5),
++    ambient=dict(color="#b8c4f8", strength=0.66),
++    sky=[(0.0, "#fff2c6"), (0.08, "#ffc685"), (0.28, "#79aef2"), (0.78, "#2b68d6")],
++    clouds=[(0.5, "#ffe0bd"), (0.76, "#ffffff")],
++)
++# Flagship Korean Light Novel Fantasy Action Cinematic Looks (Ep26+ Studio Benchmark)
++LOOKS["kr_storm_night"] = dict(
++    exposure=0.06, sat=1.16, contrast=0.08, lift=(0.002, 0.006, 0.016),
++    bloom=0.64, bloom_threshold=0.78, bloom_size=0.64,
++    haze=dict(color="#111f38", start=52.0, scale=148.0, max=0.78),
++    dof=((18.0, 1.4), (10.0, 5.8), (5.5, 9.8)),
++    sun=dict(energy=3.10, elev=36.0, az=34.0, color="#c2dcff", angle=2.4),
++    ambient=dict(color="#556dc2", strength=0.52),
++    sky=[(0.0, "#1c3354"), (0.10, "#142542"), (0.35, "#0d182e"), (0.85, "#070c1a")],
++    clouds=[(0.48, "#22385c"), (0.74, "#436496")],
++    night=False,
++)
++LOOKS["kr_crimson_severance"] = dict(
++    exposure=0.15, sat=1.16, contrast=0.09, lift=(0.014, 0.002, 0.010),
++    bloom=0.68, bloom_threshold=0.76, bloom_size=0.66,
++    haze=dict(color="#3d122b", start=48.0, scale=136.0, max=0.76),
++    dof=((18.0, 1.4), (10.0, 5.8), (5.5, 9.8)),
++    sun=dict(energy=3.60, elev=26.0, az=-44.0, color="#ff8d7a", angle=2.6),
++    ambient=dict(color="#8e62c8", strength=0.72),
++    sky=[(0.0, "#ff7a66"), (0.09, "#c82d4e"), (0.30, "#6e163d"), (0.70, "#290c2b"), (1.0, "#0e0517")],
++    clouds=[(0.50, "#8f2c4e"), (0.75, "#ff9e80")],
++)
++LOOKS["kr_sovereign_gold_storm"] = dict(
++    exposure=0.08, sat=1.18, contrast=0.09, lift=(0.008, 0.006, 0.012),
++    bloom=0.70, bloom_threshold=0.76, bloom_size=0.66,
++    haze=dict(color="#1a2748", start=56.0, scale=156.0, max=0.72),
++    dof=((18.0, 1.2), (10.0, 5.4), (5.5, 9.4)),
++    sun=dict(energy=3.35, elev=32.0, az=-38.0, color="#ffe7a8", angle=2.3),
++    ambient=dict(color="#6e86dc", strength=0.58),
++    sky=[(0.0, "#ffd88a"), (0.08, "#5378b8"), (0.28, "#1e3563"), (0.75, "#0d1730"), (1.0, "#070b18")],
++    clouds=[(0.48, "#354f80"), (0.75, "#ffe4a8")],
++)
++LOOKS["kr_golden_dawn"] = dict(
++    exposure=0.07, sat=1.16, contrast=0.06, lift=(0.010, 0.006, 0.003),
++    bloom=0.58, bloom_threshold=0.80, bloom_size=0.62,
++    haze=dict(color="#ffe4bd", start=68.0, scale=175.0, max=0.58),
++    dof=((18.0, 0.8), (10.0, 4.6), (5.5, 8.6)),
++    sun=dict(energy=3.25, elev=22.0, az=-46.0, color="#ffe09e", angle=2.4),
++    ambient=dict(color="#b6c6fa", strength=0.68),
++    sky=[(0.0, "#fff4cc"), (0.09, "#ffc782"), (0.30, "#75adf2"), (0.82, "#2764d4")],
++    clouds=[(0.50, "#ffe3c2"), (0.76, "#ffffff")],
++)
+ SET_LOOK = {"baseplate": "day", "baseplate_night": "night", "driveway": "day", "interior": "interior",
+             "school_hall": "hall", "school_hall_night": "hall_night", "cafeteria": "hall", "bedroom": "room",
+-            "park": "day", "school_front": "day"}
++            "park": "day", "school_front": "day",
++            "xmas_town_square": "xmas_day", "xmas_driveway": "xmas_day",
++            "xmas_living_room": "xmas_hearth", "xmas_school_courtyard": "xmas_day",
++            "north_pole": "xmas_day",
++            "magic_academy": "anime_day", "forbidden_library": "arcane_sanctum",
++            "dungeon_gate_plaza": "abyss_violet", "boss_throne_hall": "abyss_violet",
++            "sky_sanctuary": "celestial_gold", "clockwork_tower": "anime_day",
++            "kr_hunter_citadel": "kr_storm_night",
++            "kr_crimson_gate_bridge": "kr_crimson_severance",
++            "kr_monarch_sanctum": "kr_sovereign_gold_storm"}
+ 
+ 
+ def look_for(set_name, override=None):
+@@ -161,7 +299,13 @@ def emit_mat(name, color, strength=1.0, alpha=1.0):
+         nt.links.new(em.outputs[0], mix.inputs[2])
+         nt.links.new(mix.outputs[0], out.inputs["Surface"])
+         try:
+-            m.surface_render_method = "BLENDED"
++            m.blend_method = "BLEND" if "godray" in name else "HASHED"
++            m.shadow_method = "NONE"
++            m.show_transparent_back = False
++        except Exception:
++            pass
++        try:
++            m.surface_render_method = "BLENDED" if "godray" in name else "DITHERED"
+         except Exception:
+             pass
+     else:
+@@ -602,7 +746,7 @@ def sky(scene, kind, lk):
+         nz = nt.nodes.new("ShaderNodeTexNoise")
+         nz.noise_dimensions = "3D"
+         nz.inputs["Scale"].default_value = 0.9
+-        nz.inputs["Detail"].default_value = 7.0
++        nz.inputs["Detail"].default_value = 3.5 if os.environ.get("CPU_FAST") else 7.0
+         nz.inputs["Roughness"].default_value = 0.58
+         L(dome, nz.inputs["Vector"])
+         cov = ramp(nz.outputs["Fac"], [(0.48, "#000000"), (0.62, "#ffffff")])
+@@ -653,11 +797,12 @@ def sun(energy=2.75, elev=52, az=-38, color="#fff1dc", angle=2.0, shadow=True):
+     return s
+ 
+ 
+-def point(loc, color, energy=300.0, radius=0.5):
++def point(loc, color, energy=300.0, radius=0.5, shadow=False):
+     L = bpy.data.lights.new("glow", "POINT")
+     L.energy = energy
+     L.color = hexcol(color)[:3]
+     L.shadow_soft_size = radius
++    L.use_shadow = shadow
+     ob = _link(bpy.data.objects.new("glow", L))
+     ob.location = loc
+     return ob
+@@ -1145,8 +1290,20 @@ def update_movers(t, cam_pos, target):
+ def occluder_blocks(g, cam_pos, target):
+     d = [target[i] - cam_pos[i] for i in range(3)]
+     n = max(1e-6, sum(v * v for v in d) ** 0.5)
+-    end = [target[i] - d[i] / n * 1.2 for i in range(3)]
+-    return _seg_hits_box(cam_pos, end, g["lo"], g["hi"])
++    end = [target[i] - d[i] / n * 1.1 for i in range(3)]
++    lo_p = [g["lo"][0] - 0.55, g["lo"][1] - 0.55, g["lo"][2] - 0.55]
++    hi_p = [g["hi"][0] + 0.55, g["hi"][1] + 0.55, g["hi"][2] + 1.15]
++    if _seg_hits_box(cam_pos, end, lo_p, hi_p):
++        return True
++    # Also hide furniture sitting right beside/in front of a wide-angle lens (within 2.6 studs of cam_pos)
++    dx = max(g["lo"][0] - cam_pos[0], 0.0, cam_pos[0] - g["hi"][0])
++    dy = max(g["lo"][1] - cam_pos[1], 0.0, cam_pos[1] - g["hi"][1])
++    dz = max(g["lo"][2] - cam_pos[2], 0.0, cam_pos[2] - g["hi"][2])
++    if (dx * dx + dy * dy + dz * dz) ** 0.5 < 2.6:
++        cx = [(g["lo"][i] + g["hi"][i]) * 0.5 - cam_pos[i] for i in range(3)]
++        if sum(cx[i] * d[i] for i in range(3)) > -0.5 * n:
++            return True
++    return False
+ 
+ 
+ def mover_blocks(m, t, cam_pos, target):
+@@ -1183,8 +1340,14 @@ def precompute_shot_hides(frames, fps):
+ def apply_shot_hides(cut, t):
+     for gi, g in enumerate(OCCLUDERS):
+         hide = SHOT_HIDE.get(("occ", gi, cut), False)
+-        for o in g["objs"]:
+-            for oo in _all_children(o):
++        flat = g.get("flat")
++        if flat is None:
++            flat = []
++            for o in g["objs"]:
++                flat += _all_children(o)
++            g["flat"] = flat
++        for oo in flat:
++            if oo.hide_render != hide:
+                 oo.hide_render = hide
+     for mi, m in enumerate(MOVERS):
+         vis = True
+@@ -1193,24 +1356,22 @@ def apply_shot_hides(cut, t):
+                 vis = v
+         hide = (not vis) or SHOT_HIDE.get(("mov", mi, cut), False)
+         for o in m["objs"]:
+-            o.hide_render = hide
++            if o.hide_render != hide:
++                o.hide_render = hide
+ 
+ 
+ def update_cutaways(cam_pos, target=None):
+-    if target is not None and OCCLUDERS and not SHOT_HIDE and False:
+-        d = [target[i] - cam_pos[i] for i in range(3)]
+-        n = max(1e-6, sum(v * v for v in d) ** 0.5)
+-        end = [target[i] - d[i] / n * 1.2 for i in range(3)]       # stop short of the subject itself
+-        for g in OCCLUDERS:
+-            hide = _seg_hits_box(cam_pos, end, g["lo"], g["hi"])
+-            for o in g["objs"]:
+-                for oo in _all_children(o):
+-                    oo.hide_render = hide
+     for g in CUTAWAYS:
+         d = sum((cam_pos[i] - g["p"][i]) * g["n"][i] for i in range(3))
+         hide = d < g["m"]
+-        for o in g["objs"]:
+-            for oo in _all_children(o):
++        flat = g.get("flat")
++        if flat is None:
++            flat = []
++            for o in g["objs"]:
++                flat += _all_children(o)
++            g["flat"] = flat
++        for oo in flat:
++            if oo.hide_render != hide:
+                 oo.hide_render = hide
+ 
+ 
+@@ -1255,7 +1416,7 @@ def prop(p, fps=24):
+             import proplib
+             r = proplib.build(p["prop"])
+             r.location = (x, y, z)
+-            r.rotation_euler = (0, 0, math.radians(p.get("yaw", 0)))
++            r.rotation_euler = (math.radians(p.get("pitch", 0)), math.radians(p.get("roll", 0)), math.radians(p.get("yaw", 0)))
+             sc = p.get("scale", 1.0)
+             r.scale = (sc, sc, sc)
+         elif p.get("kind") == "bus":
+@@ -1458,3 +1619,25 @@ def build_effects(data):
+ 
+ def update_effects(frame, data, fr):
+     pass
++
++# --- v5 readability looks (appended): brighter fill so crisis/sanctum characters never sink into pure black ---
++LOOKS["kr_crimson_severance_v5"] = dict(LOOKS["kr_crimson_severance"],
++    exposure=0.42, lift=(0.026, 0.008, 0.018),
++    haze=dict(color="#5a1d3e", start=40.0, scale=120.0, max=0.70),
++    sun=dict(energy=4.3, elev=30.0, az=-44.0, color="#ff9a86", angle=2.6),
++    ambient=dict(color="#a86a9a", strength=1.25),
++)
++LOOKS["kr_sovereign_gold_storm_v5"] = dict(LOOKS["kr_sovereign_gold_storm"],
++    exposure=0.42, lift=(0.022, 0.018, 0.028),
++    haze=dict(color="#2a3a66", start=46.0, scale=140.0, max=0.66),
++    sun=dict(energy=4.1, elev=34.0, az=-38.0, color="#ffe9b4", angle=2.3),
++    ambient=dict(color="#8a9ce4", strength=1.15),
++)
++LOOKS["kr_storm_night_v5"] = dict(LOOKS["kr_storm_night"],
++    exposure=0.30, lift=(0.010, 0.016, 0.030),
++    sun=dict(energy=3.6, elev=36.0, az=34.0, color="#c8e0ff", angle=2.4),
++    ambient=dict(color="#6a82d4", strength=0.85),
++)
++# v5: the crisis + sanctum sets now render with the readable variants (only Ep26 uses these looks).
++LOOKS["kr_crimson_severance"] = LOOKS["kr_crimson_severance_v5"]
++LOOKS["kr_sovereign_gold_storm"] = LOOKS["kr_sovereign_gold_storm_v5"]
+diff --git a/bounce/tools/foley.py b/bounce/tools/foley.py
+index e1122e8..ade1ed4 100644
+--- a/bounce/tools/foley.py
++++ b/bounce/tools/foley.py
+@@ -82,7 +82,16 @@ def segment(bake, base, set_name, prev_set=None):
+         fx.append([round(base, 3), "whoosh", 0.2])
+     info = setinfo.get(set_name)
+     amb = None
+-    if info.get("ambience"):
++    w_mode = bake.get("weather")
++    w_amb = {
++        "storm_rain": ("amb_kr_storm_rain", 21),
++        "crimson_tempest": ("amb_kr_crimson_rift", 21),
++        "abyss_ash": ("amb_kr_monarch_sanctum", 22),
++        "golden_dawn": ("amb_kr_golden_dawn", 23),
++    }.get(w_mode)
++    if w_amb:
++        amb = [round(base, 3), round(base + dur, 3), w_amb[0], w_amb[1]]
++    elif info.get("ambience"):
+         name, db = info["ambience"]
+         amb = [round(base, 3), round(base + dur, 3), name, db]
+     return fx, amb
+diff --git a/bounce/tools/grade.py b/bounce/tools/grade.py
+index d5e91da..e193f94 100644
+--- a/bounce/tools/grade.py
++++ b/bounce/tools/grade.py
+@@ -26,50 +26,86 @@ PRESETS = {
+ }
+ 
+ 
++_LUT_Cache = {}
++
++
++def _pow_lut(gamma):
++    lut = _LUT_Cache.get(gamma)
++    if lut is None:
++        lut = (np.linspace(0.0, 1.0, 2048, dtype=np.float32) ** gamma)
++        _LUT_Cache[gamma] = lut
++    return lut
++
++
++_F = np.float32
++
++
+ def grade(rgb, p):
+-    """rgb float32 HxWx3 in 0..1 (sRGB) -> graded."""
+-    x = rgb
+-    L = x @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+-    # 1. clarity
+-    sig = p["clarity_sigma"] * x.shape[1]
+-    blur = cv2.GaussianBlur(L, (0, 0), sig)
+-    Ln = np.clip(L + p["clarity"] * (L - blur) * (1 - np.abs(2 * L - 1)), 0, 1)
+-    x = x * ((Ln + 1e-4) / (L + 1e-4))[..., None]
+-    # 2. contrast S-curve + black point
+-    s = x * x * (3 - 2 * x)
+-    x = x + p["contrast"] * (s - x)
+-    x = (x - p["black"]) / (1 - p["black"])
+-    x = np.clip(x, 0, 1) ** p.get("gamma", 1.0)          # gamma < 1 lifts the mids (brighter, no clipping)
+-    # 3. vibrance + saturation
+-    L = (x @ np.array([0.2126, 0.7152, 0.0722], np.float32))[..., None]
++    """rgb float32 HxWx3 in 0..1 (sRGB) -> graded uint8 BGR ready for cv2.imwrite."""
++    x = rgb  # float32
++    h, w_px = x.shape[:2]
++    L = x[..., 0] * _F(0.2126) + x[..., 1] * _F(0.7152) + x[..., 2] * _F(0.0722)
++    # 1. clarity at 1/4 scale (strictly float32)
++    sig = float(p["clarity_sigma"]) * w_px
++    L_small = cv2.resize(L, (max(8, w_px // 4), max(8, h // 4)), interpolation=cv2.INTER_AREA)
++    blur_s = cv2.GaussianBlur(L_small, (0, 0), max(0.8, sig * 0.25))
++    blur = cv2.resize(blur_s, (w_px, h), interpolation=cv2.INTER_LINEAR)
++    mid_w = _F(1.0) - np.abs(_F(2.0) * L - _F(1.0))
++    Ln = np.clip(L + _F(p["clarity"]) * (L - blur) * mid_w, _F(0.0), _F(1.0))
++    x = x * ((Ln + _F(1e-4)) / (L + _F(1e-4)))[..., None]
++
++    # 2. contrast S-curve + black point + fast 8-bit/float32 gamma
++    s = x * x * (_F(3.0) - _F(2.0) * x)
++    x = x + _F(p["contrast"]) * (s - x)
++    blk = _F(p["black"])
++    x = np.clip((x - blk) * _F(1.0 / (1.0 - float(blk))), _F(0.0), _F(1.0))
++    gam = float(p.get("gamma", 1.0))
++    if gam != 1.0:
++        # Fast uint16 -> float32 cv2/table lookup without 3D int32 fancy-index overhead
++        lut8 = ((np.arange(256, dtype=np.float32) * _F(1.0 / 255.0)) ** _F(gam))
++        x = cv2.LUT((x * _F(255.0) + _F(0.5)).astype(np.uint8), lut8)
++
++    # 3. vibrance + saturation (strictly float32)
++    L3 = (x[..., 0] * _F(0.2126) + x[..., 1] * _F(0.7152) + x[..., 2] * _F(0.0722))[..., None]
+     mx, mn = x.max(2, keepdims=True), x.min(2, keepdims=True)
+-    sat = (mx - mn) / (mx + 1e-4)
+-    green = np.clip((x[..., 1:2] - np.maximum(x[..., 0:1], x[..., 2:3])) * 4, 0, 1)
+-    k = p["sat"] * (1 + p["vibrance"] * 4 * sat * (1 - sat)) - p["green_damp"] * green
+-    x = L + (x - L) * k
+-    x[..., 0:1] += p["green_warm"] * green * x[..., 1:2]          # grass toward yellow-green, like the refs
+-    # 4. warm the non-sky, cool the deep shadows a touch
++    sat = (mx - mn) / (mx + _F(1e-4))
++    green = np.clip((x[..., 1:2] - np.maximum(x[..., 0:1], x[..., 2:3])) * _F(4.0), _F(0.0), _F(1.0))
++    k = _F(p["sat"]) * (_F(1.0) + _F(4.0 * p["vibrance"]) * sat * (_F(1.0) - sat)) - _F(p["green_damp"]) * green
++    x = L3 + (x - L3) * k
++    x[..., 0:1] += _F(p["green_warm"]) * green * x[..., 1:2]
++
++    # 4. warm the non-sky, cool deep shadows (strictly float32)
+     r, g, b = x[..., 0], x[..., 1], x[..., 2]
+-    sky = np.clip((b - np.maximum(r, g)) * 5, 0, 1)
+-    w = p["warm"] * (1 - sky) * np.clip(L[..., 0] * 2, 0, 1)
+-    x[..., 0] = r * (1 + w)
+-    x[..., 2] = b * (1 - w)
+-    sh = p["shadow_cool"] * np.clip(1 - L[..., 0] * 3, 0, 1)
+-    x[..., 2] += sh
+-    return np.clip(x, 0, 1)
++    sky = np.clip((b - np.maximum(r, g)) * _F(5.0), _F(0.0), _F(1.0))
++    w = _F(p["warm"]) * (_F(1.0) - sky) * np.clip(L3[..., 0] * _F(2.0), _F(0.0), _F(1.0))
++    x[..., 0] = r * (_F(1.0) + w)
++    x[..., 2] = b * (_F(1.0) - w)
++    if p["shadow_cool"]:
++        x[..., 2] += _F(p["shadow_cool"]) * np.clip(_F(1.0) - L3[..., 0] * _F(3.0), _F(0.0), _F(1.0))
++    return np.clip(x, _F(0.0), _F(1.0))
+ 
+ 
+ def _one(job):
+     src, dst, preset = job
+-    im = cv2.imread(src, cv2.IMREAD_COLOR)[..., ::-1].astype(np.float32) / 255
++    if os.path.exists(dst) and os.path.getsize(dst) > 1024 and os.path.getmtime(dst) >= os.path.getmtime(src):
++        return
++    bgr = cv2.imread(src, cv2.IMREAD_COLOR)
++    if bgr.shape[1] > bgr.shape[0] and bgr.shape[:2] != (540, 960):
++        bgr = cv2.resize(bgr, (960, 540), interpolation=cv2.INTER_AREA)
++    im = bgr[..., ::-1].astype(np.float32) * _F(1.0 / 255.0)
+     out = grade(im, PRESETS[preset])
+-    cv2.imwrite(dst, (out[..., ::-1] * 255 + 0.5).astype(np.uint8))
++    tmp_dst = dst[:-4] + ".tmp.png"
++    cv2.imwrite(tmp_dst, (out[..., ::-1] * _F(255.0) + _F(0.5)).astype(np.uint8), [cv2.IMWRITE_PNG_COMPRESSION, 1])
++    os.replace(tmp_dst, dst)
+ 
+ 
+ def grade_files(pairs, preset="vivid", jobs=None):
+-    # threads, not processes: numpy/cv2 release the GIL, and this is safe to call from any script on Windows
+-    with ThreadPoolExecutor(jobs or max(1, (os.cpu_count() or 2) - 1)) as ex:
+-        list(ex.map(_one, [(s, d, preset) for s, d in pairs]))
++    from concurrent.futures import ProcessPoolExecutor
++    todo = [(s, d, preset) for s, d in pairs if not (os.path.exists(d) and os.path.getsize(d) > 1024 and os.path.getmtime(d) >= os.path.getmtime(s))]
++    if not todo:
++        return
++    with ProcessPoolExecutor(max_workers=jobs or max(2, os.cpu_count() or 2)) as ex:
++        list(ex.map(_one, todo, chunksize=32))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/bounce/tools/picture_check.py b/bounce/tools/picture_check.py
+index dfe6484..e2ff331 100644
+--- a/bounce/tools/picture_check.py
++++ b/bounce/tools/picture_check.py
+@@ -58,6 +58,12 @@ def _evidence(b):
+             ev.update({"held:" + d.get("item", "marker"), "held:*"})
+         if v == "scoop":
+             ev.update({"verb:carry", "held:*"})
++        if v == "dash":
++            ev.update({"verb:run", "verb:walk"})
++        if v == "kneel":
++            ev.update({"verb:fall", "verb:sink", "verb:sit"})
++        if v == "guard":
++            ev.add("verb:slide")
+     for _n, st in (b.get("bugs") or {}).items():
+         st = float(st)
+         if st > 0:
+@@ -74,6 +80,8 @@ def _evidence(b):
+             ev.update({"verb:walk", "verb:run"} if tk.get("speed", 5.5) > 7 else {"verb:walk"})
+         if style.partition(":")[0] in ("beetle", "ladybug", "firefly", "cootie", "queen"):  # (dog is not a bug)
+             ev.add("creature:bug")
++        if style.partition(":")[0] in ("astral_wisp", "iron_drake"):
++            ev.add("verb:fly")
+     if b.get("bus") is not None:
+         ev.add("bus")
+     life = b.get("life", [0, 0])
+diff --git a/bounce/tools/plan_story.py b/bounce/tools/plan_story.py
+index 5d795e3..01645f9 100644
+--- a/bounce/tools/plan_story.py
++++ b/bounce/tools/plan_story.py
+@@ -54,9 +54,12 @@ import crowd  # noqa: E402
+ import setinfo  # noqa: E402
+ import propinfo  # noqa: E402
+ import use as U  # noqa: E402
++import sakuga_combat as SK  # noqa: E402
++import r6_alive as R6A  # noqa: E402
++import lip_sync as LS  # noqa: E402
+ 
+ F = anim.F30
+-FPS = 24
++FPS = int(os.environ.get("BOUNCE_FPS", "24"))
+ AUTO = [("medium", "chest", 20), ("wide", "chest", -35), ("close", "chest", 10), ("medium", "high", 55),
+         ("medium", "ground", -50), ("wide", "high", 120), ("close", "chest", -25)]
+ 
+@@ -90,6 +93,7 @@ class Plan:
+         for b in beats:
+             bw = _words(b["text"])
+             b["_wt"] = []
++            b["_wj"] = []
+             for w in bw:
+                 # tolerate small mismatches: search forward a few words for the same word
+                 j = k
+@@ -98,11 +102,15 @@ class Plan:
+                 if j >= len(words) or _norm(words[j]) != _norm(w):
+                     j = min(k, len(words) - 1)
+                 b["_wt"].append(times[j][0])
++                b["_wj"].append((words[j], float(times[j][0]), float(times[j][1])))
+                 k = j + 1
+         for i, b in enumerate(beats):
+             t0 = 0.0 if i == 0 else b["_wt"][0]
+             t1 = beats[i + 1]["_wt"][0] if i + 1 < len(beats) else dur
+             b["_t0"], b["_t1"] = t0, t1
++            f0_b, f1_b = frames_of(t0, t1)
++            T0_b = f0_b / FPS
++            b["_wspans"] = [(wd, max(0.0, ws - T0_b), max(0.0, we - T0_b)) for (wd, ws, we) in b.get("_wj", [])]
+         self.duration = dur
+ 
+     def segments(self):
+@@ -147,14 +155,23 @@ def drop_from(a, s, e, h):
+ 
+ 
+ def slide(a, s, dist, dur=0.45):
++    x0, y0 = a.value("root.x", s), a.value("root.y", s)
++    yaw = math.radians(a.value("root.yaw", s))
++    fx, fy = -math.sin(yaw), math.cos(yaw)
++    d_safe = max(0.06, float(dur))
++    a.hold(max(0.0, s), ["root.x", "root.y"])
++    for si in range(1, 6):
++        u = si / 5.0
++        f_u = 1.0 - (1.0 - u) ** 2.6
++        a.ch["root.x"].key(s + d_safe * u, x0 + fx * dist * f_u, "linear")
++        a.ch["root.y"].key(s + d_safe * u, y0 + fy * dist * f_u, "linear")
++
+     @a.layer
+-    def fn(actor, t):
+-        if t <= s:
++    def _slide_lean(_actor, t, ta=s, tb=s + d_safe, sgn=(1.0 if dist >= 0 else -1.0)):
++        if t < ta or t > tb:
+             return {}
+-        u = min(1.0, (t - s) / dur)
+-        d = dist * (1 - (1 - u) ** 3)
+-        yaw = math.radians(actor.value("root.yaw", t))
+-        return {"root.x": -math.sin(yaw) * d, "root.y": math.cos(yaw) * d}
++        u = (t - ta) / max(1e-4, tb - ta)
++        return {"torso.pitch": sgn * 10.0 * math.sin(math.pi * u)}
+ 
+ 
+ def backwards(a, s, e, dist):
+@@ -480,7 +497,28 @@ def build_beat(plan, i):
+             fly_to(actors[name], 0.0, float(h), 0.0)
+     at = lambda v: _at(b, v, T0)  # noqa: E731
+     dur = S.duration
++    raw_sm = b.get("slowmo") or []
++    if isinstance(raw_sm, dict):
++        raw_sm = [raw_sm]
++    for sm in raw_sm:
++        t0_sm = at(sm["at"]) if "at" in sm else at(sm.get("t0", 0.0))
++        if "to" in sm:
++            t1_sm = at(sm["to"])
++        else:
++            t1_sm = t0_sm + float(sm.get("dur", 1.2))
++        t0_sm = max(0.0, float(t0_sm))
++        t1_sm = min(dur, float(t1_sm))
++        if t1_sm > t0_sm + 0.05:
++            S.add_slowmo(t0_sm, t1_sm, factor=float(sm.get("factor", 0.25)))
++    use_r6_alive = bool(plan.p.get("r6_alive") or plan.p.get("default_tags"))
+     busy, falls, walkers, reactions = set(), [], [], []
++    held_map = {}
++    occupied = {nm: [] for nm in actors}
++
++    def _occ(nm, t_a, t_b):
++        if nm in occupied:
++            occupied[nm].append((max(0.0, float(t_a)), min(dur, float(t_b))))
++
+     for d in b.get("do", []):
+         verb = d["do"]
+         t = at(d.get("at", 0.0))
+@@ -491,7 +529,8 @@ def build_beat(plan, i):
+         busy.add(d["who"])
+         if verb in ("walk", "run", "scurry", "carry"):
+             gait = "walk" if verb == "walk" else verb
+-            W.walk(a, t, d["to"][0], d["to"][1], scene=S, gait=gait, stop_at_end=d.get("stop", verb != "run"))
++            t_w1 = W.walk(a, t, d["to"][0], d["to"][1], scene=S, gait=gait, stop_at_end=d.get("stop", verb != "run"))
++            _occ(d["who"], t - 0.08, (t_w1 if isinstance(t_w1, (int, float)) else t + 1.8) + 0.12)
+             walkers.append((t, a))
+             if d.get("plow"):                        # sunk and moving: floor chunks and dust kick up along the path
+                 px, py = a.value("root.x", t), a.value("root.y", t)
+@@ -506,6 +545,7 @@ def build_beat(plan, i):
+         elif verb == "fall":
+             fall_now(S, a, t, face=d.get("face", "love"), direction=d.get("direction", 1))
+             S.effect(t, "sfx", name="thud", gain=d.get("gain", 0.8))
++            _occ(d["who"], t - 0.1, dur)
+             falls.append((t, a))
+         elif verb == "drop":
+             h = d.get("height", 8.0)
+@@ -513,30 +553,41 @@ def build_beat(plan, i):
+             fall_now(S, a, t, face=d.get("face", "love"))
+             S.effect(t, "sfx", name="thud", gain=1.0)
+             S.effect(t, "impact", pos=(a.value("root.x", t), a.value("root.y", t), 0.3))
++            _occ(d["who"], max(0.0, t - d.get("time", 0.7)), dur)
+             falls.append((t, a))
+         elif verb == "fall_back":
+             FL.fall_back(a, t, scene=S)
+             S.effect(t + 0.2, "sfx", name="thud", gain=0.8)
++            _occ(d["who"], t - 0.1, dur)
+             falls.append((t + 0.2, a))
+         elif verb == "slide":
+             slide(a, t, d.get("dist", 6.0), d.get("dur", 0.55))
+             S.effect(t + 0.1, "sfx", name="whoosh", gain=0.5)
++            _occ(d["who"], t, t + d.get("dur", 0.55) + 0.15)
+         elif verb == "backwards":
+             backwards(a, t, t + d.get("dur", 1.4), d.get("dist", 5.0))
++            _occ(d["who"], t, t + d.get("dur", 1.4))
+         elif verb == "get_up":
+             FL.get_up(a, t, scene=S)
++            _occ(d["who"], t, t + 0.7)
+         elif verb == "help_up":
+             tg = actors[d["target"]]
++            _contact(S, a, tg, max(0.0, t - 0.3), dur)
+             reach_down(a, t)
+             FL.get_up(tg, t + 0.6, scene=S)
+             straighten(a, t + 0.8)
+             S.effect(t + 0.7, "sfx", name="boing", gain=0.4)
++            _occ(d["who"], t - 0.1, t + 1.1)
++            _occ(d["target"], t, t + 1.2)
+         elif verb == "jump":
+             J.jump(a, t, dx=d.get("dx", 0.0), dy=d.get("dy", 0.0), height=d.get("height"), scene=S)
++            _occ(d["who"], t - 0.1, t + 0.75)
+         elif verb == "hop":
+             J.hop(a, t, scene=S)
++            _occ(d["who"], t - 0.08, t + 0.45)
+         elif verb == "pose":
+             A.pose(a, t, d["pose"], face=d.get("face"))
++            _occ(d["who"], t - 0.08, t + 0.50)
+             reactions.append((t, a))
+         elif verb == "look":
+             A.look(a, t, turn=d.get("turn", 0.0), nod=d.get("nod", 0.0))
+@@ -544,15 +595,19 @@ def build_beat(plan, i):
+             A.nod(a, t)
+         elif verb == "shock":
+             A.shock(a, t)
++            _occ(d["who"], t - 0.10, t + 0.65)
+             reactions.append((t, a))
+         elif verb == "wave":
+             A.wave(a, t, side=d.get("side", "r"), face=d.get("face", "happy"))
++            _occ(d["who"], t - 0.08, t + 0.85)
+         elif verb == "point":
+             A.point(a, t, at_xy=tuple(d.get("xy", (0.0, 8.0))), face=d.get("face"))
++            _occ(d["who"], t - 0.08, t + 0.60)
+         elif verb == "face":
+             a.face(t, d["face"])
+         elif verb == "turn":
+             W.turn(a, t, d.get("yaw", 0.0), scene=S)
++            _occ(d["who"], t - 0.05, t + 0.35)
+         elif verb == "alive":
+             SI.hold(a, t, at(d["until"]) if "until" in d else dur, kind="alive")
+         elif verb == "turkey":                       # the person poofs into turkey `id` (its show time = t)
+@@ -589,10 +644,14 @@ def build_beat(plan, i):
+             t_end = at(d["until"]) if "until" in d else dur
+             item = d.get("item", "phone")
+             hold_item(a, item, t, t_end)
+-            if item not in ("phone", "camera") and d.get("arm") != "down":   # classic Roblox tool hold
+-                A.pose(a, t, {"rarm.swing": 88, "rarm.raise": -4}, face=d.get("face"))
+-                if t_end < dur - 0.2:
+-                    A.pose(a, t_end, {"rarm.swing": 0, "rarm.raise": 0})
++            held_map[d["who"]] = item
++            if item not in ("phone", "camera") and d.get("arm") != "down":
++                if use_r6_alive:
++                    A.pose(a, t, R6A.weapon_guard_pose(item), face=d.get("face"))
++                else:
++                    A.pose(a, t, {"rarm.swing": 88, "rarm.raise": -4}, face=d.get("face"))
++                    if t_end < dur - 0.2:
++                        A.pose(a, t_end, {"rarm.swing": 0, "rarm.raise": 0})
+         elif verb == "selfie":                       # arm up, flash, click, sinks a notch
+             A.pose(a, t - 0.25, {"rarm.swing": 150, "rarm.raise": -12, "head.nod": -12, "larm.swing": 0},
+                    face=d.get("face", "smug"))
+@@ -602,6 +661,7 @@ def build_beat(plan, i):
+             if d.get("sink", 0.3):
+                 sink_to(a, t + 0.05, _depth_at(a, t) + d.get("sink", 0.3), 0.3)
+                 S.effect(t + 0.1, "sfx", name="hit_soft_light", gain=0.3)
++            _occ(d["who"], t - 0.3, t + 0.9)
+             reactions.append((t, a))
+         elif verb == "photo":                        # camera to the eye, flash; the target rises a notch
+             A.pose(a, t - 0.3, {"rarm.swing": 95, "larm.swing": 95, "rarm.raise": 18, "larm.raise": 18,
+@@ -614,9 +674,12 @@ def build_beat(plan, i):
+                 sink_to(tg, t + 0.08, max(0.0, _depth_at(tg, t) - d.get("lift", 0.4)), 0.35)
+                 S.effect(t + 0.1, "sparkle", pos=(tg.value("root.x", t), tg.value("root.y", t), 4.5), n=1)
+                 S.effect(t + 0.1, "sfx", name="rise", gain=0.4)
++            _occ(d["who"], t - 0.35, t + 1.0)
+             reactions.append((t, a))
+         elif verb == "loop":                         # repeated arm motion: scrub / stir / sharpen
+-            A.loop(a, t, at(d["until"]) if "until" in d else dur, kind=d.get("kind", "scrub"))
++            t_lp = at(d["until"]) if "until" in d else dur
++            A.loop(a, t, t_lp, kind=d.get("kind", "scrub"))
++            _occ(d["who"], t, t_lp)
+         elif verb == "sit":                          # {"on": "chair2" | "bench1" | "bed" | "swing1" | "floor", "h"}
+             on = d.get("on", "floor")
+             if on == "floor":
+@@ -627,10 +690,15 @@ def build_beat(plan, i):
+             done = SI.sit(a, t, seat=st_, scene=S, face=d.get("face"))
+             if on.startswith("swing"):
+                 done = U.hold_ropes(a, done)
+-            SI.sit_idle(a, done, at(d["until"]) if "until" in d else dur)
++            t_sit_end = at(d["until"]) if "until" in d else dur
++            SI.sit_idle(a, done, t_sit_end)
++            _occ(d["who"], t, t_sit_end)
+             reactions.append((t, a))
+         elif verb == "stand":
++            if _depth_at(a, t) > 0.02:
++                sink_to(a, t, 0.0, dur=0.28)
+             SI.stand_up(a, t, face=d.get("face"))
++            _occ(d["who"], t, t + 0.55)
+         elif verb in ("lie", "sleep"):              # {"x", "y", "z" (bed top 2.5), "yaw"} or {"on": "bed"}
+             if d.get("on") == "bed":
+                 lx, ly, lz, lyaw = -8.6, -3.6, 2.6, 0.0
+@@ -640,13 +708,16 @@ def build_beat(plan, i):
+             done = U.lie(a, t, lx, ly, lz, lyaw, face="sleep" if verb == "sleep" else d.get("face"))
+             if verb == "sleep":
+                 U.sleep_layer(a, done, dur)
++            _occ(d["who"], t, dur)
+         elif verb == "eat":                          # pair with "hold" of a cookie / pizza_slice
++            t_eat = at(d["until"]) if "until" in d else dur
+             if d.get("item"):
+-                hold_item(a, d["item"], t, at(d["until"]) if "until" in d else dur)
+-            U.eat(a, t, at(d["until"]) if "until" in d else dur)
++                hold_item(a, d["item"], t, t_eat)
++            U.eat(a, t, t_eat)
++            _occ(d["who"], t, t_eat)
+             reactions.append((t, a))
+-        elif verb == "rock_race":                    # {"to": [x, y], "dur": 2.0}: sits in a rocking chair that
+-            x0, y0 = a.value("root.x", t), a.value("root.y", t)  # rocks itself along to [x, y] (the maze, 2026-11-20)
++        elif verb == "rock_race":
++            x0, y0 = a.value("root.x", t), a.value("root.y", t)
+             x1, y1 = d["to"]
+             yaw = math.degrees(math.atan2(-(x1 - x0), (y1 - y0)))
+             ride = d.get("dur", 2.0)
+@@ -654,7 +725,7 @@ def build_beat(plan, i):
+             cx, cy = a.value("root.x", done), a.value("root.y", done)
+             a.move(done, ride, {"root.x": cx + (x1 - x0), "root.y": cy + (y1 - y0)}, ease="linear")
+             n = max(2, int(ride / 0.2))
+-            for k in range(n):                       # rock back and forth while rolling
++            for k in range(n):
+                 a.move(done + k * ride / n, ride / n, {"torso.pitch": 10 if k % 2 else -8, "head.nod": 6 if k % 2 else -4},
+                        ease="out")
+             fy = math.radians(yaw)
+@@ -666,16 +737,23 @@ def build_beat(plan, i):
+                 keys.append((tk, x0 + (x1 - x0) * u + ox, y0 + (y1 - y0) * u + oy, yaw, 0.0, (9 if k % 2 else -9)))
+             S.props.append(dict(kind="lib", prop="rocking_chair", name="rocking chair", said=True, pos=(x0, y0, 0.0),
+                                 yaw=yaw, scale=1.0, size=propinfo.size("rocking_chair"), path=keys))
++            _occ(d["who"], t, done + ride)
+             walkers.append((t, a))
+-        elif verb == "ride":                         # {"to": [x, y], "until": "w9"}: pedal a bike there
+-            U.ride(S, a, t, at(d["until"]) if "until" in d else dur, d["to"][0], d["to"][1])
++        elif verb == "ride":
++            t_rd = at(d["until"]) if "until" in d else dur
++            U.ride(S, a, t, t_rd, d["to"][0], d["to"][1])
++            _occ(d["who"], t, t_rd)
+             walkers.append((t, a))
+-        elif verb == "give":                         # {"to": "mia", "item": "cookie"}
+-            U.give(a, actors[d["to"]], t, d.get("item", "cookie"),
++        elif verb == "give":
++            tg = actors[d["to"]]
++            _contact(S, a, tg, max(0.0, t - 0.3), dur)
++            U.give(a, tg, t, d.get("item", "cookie"),
+                    hold_to=at(d["until"]) if "until" in d else dur)
+             busy.add(d["to"])
++            _occ(d["who"], t - 0.7, t + 0.7)
++            _occ(d["to"], t - 0.6, t + 0.7)
+             reactions.append((t, a))
+-        elif verb == "bug":                          # {"to": 1 spots | 2 antennae | 3 wings, "dur"}
++        elif verb == "bug":
+             st_ = float(d.get("to", 1))
+             bug_to(a, t, st_, d.get("dur", 0.9 if st_ <= 1 else 0.3))
+             px, py = a.value("root.x", t), a.value("root.y", t)
+@@ -685,7 +763,7 @@ def build_beat(plan, i):
+                 S.effect(t, "sfx", name="boing" if st_ < 3 else "whoosh", gain=0.6)
+                 S.effect(t, "sparkle", pos=(px, py, 5.2 if st_ < 3 else 3.5), n=2, area=0.8)
+             reactions.append((t, a))
+-        elif verb == "cure":                         # drawn cootie shot: spots/antennae/wings gone, lands
++        elif verb == "cure":
+             bug_to(a, t, 0.0, 0.15)
+             if getattr(a, "fly_keys", None):
+                 fly_to(a, t, 0.0, 0.45)
+@@ -693,7 +771,7 @@ def build_beat(plan, i):
+             S.effect(t, "sparkle", pos=(px, py, 3.0), n=6, area=1.6)
+             S.effect(t, "sfx", name="sparkle", gain=0.7)
+             reactions.append((t, a))
+-        elif verb == "hug":                          # {"to": "mom", "until"}: both turn in and wrap their arms
++        elif verb == "hug":
+             tg = actors[d["to"]]
+             busy.add(d["to"])
+             t_end = at(d["until"]) if "until" in d else min(dur, t + 1.6)
+@@ -702,24 +780,29 @@ def build_beat(plan, i):
+             for p_, q_ in ((a, tg), (tg, a)):
+                 W.face(p_, t - 0.2, q_.value("root.x", t), q_.value("root.y", t) + CHEAT, scene=S)
+                 A.pose(p_, t, hug, face=d.get("face", "happy"))
+-                if t_end < dur - 0.2:
++                if t_end < dur - 0.2 and not use_r6_alive:
+                     A.pose(p_, t_end, "neutral")
++            _occ(d["who"], t - 0.3, t_end)
++            _occ(d["to"], t - 0.3, t_end)
+             S.effect(t + 0.1, "sfx", name="hit_soft_light", gain=0.35)
+             reactions.append((t, a))
+-        elif verb == "high_five":                    # {"to": "red"}: hands meet overhead with a slap
++        elif verb == "high_five":
+             tg = actors[d["to"]]
+             busy.add(d["to"])
+             _contact(S, a, tg, t - 0.4, t + 0.6)
+             for p_, q_, arm in ((a, tg, "rarm"), (tg, a, "larm")):
+                 W.face(p_, t - 0.25, q_.value("root.x", t), q_.value("root.y", t) + CHEAT, scene=S)
+                 A.pose(p_, t - 0.2, {arm + ".swing": 150, arm + ".raise": -18}, face=d.get("face", "happy"))
+-                A.pose(p_, t + 0.45, "neutral")
++                if not use_r6_alive:
++                    A.pose(p_, t + 0.45, "neutral")
++            _occ(d["who"], t - 0.3, t + 0.5)
++            _occ(d["to"], t - 0.3, t + 0.5)
+             mx = (a.value("root.x", t) + tg.value("root.x", t)) / 2
+             my = (a.value("root.y", t) + tg.value("root.y", t)) / 2
+             S.effect(t, "sfx", name="punch_light", gain=0.8)
+             S.effect(t, "sparkle", pos=(mx, my, 6.0), n=2, area=0.6)
+             reactions.append((t, a))
+-        elif verb == "draw":                         # {"on": "lily" (optional), "until"}: marker circles
++        elif verb == "draw":
+             t_end = at(d["until"]) if "until" in d else min(dur, t + 1.2)
+             hold_item(a, d.get("item", "marker"), t, t_end)
+             if d.get("on") in actors:
+@@ -727,11 +810,13 @@ def build_beat(plan, i):
+                 W.face(a, t - 0.2, tg.value("root.x", t), tg.value("root.y", t) + CHEAT, scene=S)
+                 _contact(S, a, tg, t - 0.2, t_end + 0.3)
+                 busy.add(d["on"])
++                _occ(d["on"], t - 0.2, t_end)
+             A.loop(a, t, t_end, kind="draw")
+-            if t_end < dur - 0.2:
++            _occ(d["who"], t - 0.2, t_end)
++            if t_end < dur - 0.2 and not use_r6_alive:
+                 A.pose(a, t_end, "neutral")
+             S.effect(t + 0.1, "sfx", name="ui_pop", gain=0.3)
+-        elif verb == "scoop":                        # {"who": "dad", "target": "lily"}: lifts them into his arms
++        elif verb == "scoop":
+             tg = actors[d["target"]]
+             busy.add(d["target"])
+             A.lift(a, t, "hold_forward")
+@@ -740,16 +825,209 @@ def build_beat(plan, i):
+             fx, fy = -math.sin(yaw), math.cos(yaw)
+             U.lie(tg, t + 0.1, a.value("root.x", t) + fx * 1.5, a.value("root.y", t) + fy * 1.5, 3.0,
+                   a.value("root.yaw", t) + 90.0, face=d.get("face"))
++            _occ(d["who"], t - 0.1, dur)
++            _occ(d["target"], t - 0.1, dur)
+             S.effect(t, "sfx", name="whoosh", gain=0.4)
+             reactions.append((t, a))
+-        elif verb == "fly":                          # {"h": 5 (studs), "dur"}: hover with a buzz bob
++        elif verb == "fly":
+             fly_to(a, t, d.get("h", 5.0), d.get("dur", 0.6))
+             S.effect(t, "sfx", name="whoosh", gain=0.5)
+         elif verb == "land":
+             fly_to(a, t, 0.0, d.get("dur", 0.45))
++        elif verb == "slash":
++            W.release(a, max(0.0, t - 0.18))
++            A.pose(a, max(0.0, t - 0.16), {
++                "torso.pitch": -14, "torso.twist": -32, "rarm.swing": 158, "rarm.raise": -20,
++                "larm.swing": -28, "larm.raise": 16, "head.nod": -6
++            }, dur=3 * F, face=d.get("face", "angry"))
++            A.pose(a, t, {
++                "torso.pitch": 24, "torso.twist": 36, "rarm.swing": 22, "rarm.raise": -26,
++                "larm.swing": -42, "larm.raise": 22, "head.nod": 8
++            }, dur=2 * F, face=d.get("face", "angry"))
++            lunge = float(d.get("lunge", 1.4))
++            if abs(lunge) > 0.05:
++                slide(a, max(0.0, t - 0.04), lunge, dur=0.26)
++            px, py = a.value("root.x", t), a.value("root.y", t)
++            S.effect(t, "dust", pos=(px, py, 0.0), n=6, spread=1.6, size=0.45)
++            S.effect(t, "impact", pos=(px, py, 2.8), radius=d.get("radius", 1.8))
++            S.effect(t, "sfx", name=d.get("sfx", "sword_slash"), gain=d.get("gain", 0.82))
++            _occ(d["who"], t - 0.18, t + 0.42)
++            reactions.append((t, a))
++        elif verb == "cast":
++            W.release(a, max(0.0, t - 0.16))
++            A.pose(a, max(0.0, t - 0.14), {
++                "torso.pitch": 14, "rarm.swing": 36, "larm.swing": 36, "rarm.raise": -14, "larm.raise": -14
++            }, dur=3 * F)
++            A.pose(a, t, {
++                "torso.pitch": -10, "rarm.swing": 124, "larm.swing": 124, "rarm.raise": 26, "larm.raise": 26,
++                "head.nod": -8
++            }, dur=3 * F, face=d.get("face", "shock"))
++            px, py = a.value("root.x", t), a.value("root.y", t)
++            S.effect(t, "sparkle", pos=(px, py, 3.8), n=5, area=1.5)
++            if d.get("flash", 0.32):
++                S.effect(t, "flash", color=d.get("color", "#7dd3fc"), half=1.5, peak=d.get("flash", 0.32), frames=4)
++            S.effect(t, "sfx", name=d.get("sfx", "magic_cast"), gain=d.get("gain", 0.78))
++            _occ(d["who"], t - 0.16, t + 0.55)
++            reactions.append((t, a))
++        elif verb == "dash":
++            x0, y0 = a.value("root.x", t), a.value("root.y", t)
++            x1, y1 = float(d["to"][0]), float(d["to"][1])
++            ddur = max(0.18, float(d.get("dur", 0.38)))
++            yaw_d = math.degrees(math.atan2(-(x1 - x0), (y1 - y0))) if math.hypot(x1 - x0, y1 - y0) > 0.05 else a.value("root.yaw", t)
++            W.release(a, max(0.0, t - 0.10))
++            a.hold(t, ["root.x", "root.y", "root.yaw"])
++            a.ch["root.yaw"].key(t + min(0.08, ddur * 0.3), yaw_d, "out")
++            a.ch["root.x"].key(t + ddur, x1, "out")
++            a.ch["root.y"].key(t + ddur, y1, "out")
++            A.pose(a, t, {
++                "torso.pitch": 32, "rarm.swing": -58, "larm.swing": -58, "rleg.swing": 42, "lleg.swing": -36,
++                "head.nod": -14
++            }, dur=2 * F, face=d.get("face", "angry"))
++            A.pose(a, t + ddur, R6A.weapon_guard_pose(held_map.get(d["who"])) if use_r6_alive else {
++                "torso.pitch": 6, "rarm.swing": 12, "larm.swing": -12, "rleg.swing": 0, "lleg.swing": 0, "head.nod": 0
++            }, dur=3 * F)
++            S.effect(t, "dust", pos=(x0, y0, 0.0), n=9, spread=2.2, size=0.6)
++            S.effect(t + ddur * 0.5, "dust", pos=((x0 + x1) * 0.5, (y0 + y1) * 0.5, 0.0), n=5, spread=1.4, size=0.45)
++            S.effect(t, "sfx", name=d.get("sfx", "whoosh"), gain=d.get("gain", 0.78))
++            _occ(d["who"], t - 0.08, t + ddur + 0.18)
++            walkers.append((t, a))
++        elif verb == "guard":
++            W.release(a, max(0.0, t - 0.08))
++            A.pose(a, t, {
++                "torso.pitch": 14, "rarm.swing": 96, "larm.swing": 96, "rarm.raise": -22, "larm.raise": -22,
++                "rleg.swing": -18, "lleg.swing": 20, "head.nod": 8
++            }, dur=2 * F, face=d.get("face", "angry"))
++            rec = float(d.get("recoil", 2.0))
++            if abs(rec) > 0.05:
++                slide(a, t, -abs(rec), dur=0.38)
++            px, py = a.value("root.x", t), a.value("root.y", t)
++            S.effect(t, "dust", pos=(px, py, 0.0), n=8, spread=2.0, size=0.52)
++            S.effect(t, "impact", pos=(px, py, 3.0), radius=1.9)
++            S.effect(t, "sfx", name=d.get("sfx", "shield_block"), gain=d.get("gain", 0.85))
++            _occ(d["who"], t - 0.08, t + 0.45)
++            reactions.append((t, a))
++        elif verb == "kneel":
++            W.release(a, max(0.0, t - 0.08))
++            sink_to(a, t, d.get("depth", 1.15), dur=0.28)
++            A.pose(a, t, {
++                "torso.pitch": 26, "head.nod": 16, "rarm.swing": 28, "larm.swing": 22,
++                "rleg.swing": 52, "lleg.swing": -38
++            }, dur=4 * F, face=d.get("face", "sad"))
++            px, py = a.value("root.x", t), a.value("root.y", t)
++            S.effect(t + 0.05, "dust", pos=(px, py, 0.0), n=6, spread=1.5, size=0.45)
++            S.effect(t + 0.05, "sfx", name="thud", gain=0.55)
++            if "until" in d:
++                tu = at(d["until"])
++                sink_to(a, tu, 0.0, dur=0.32)
++                A.pose(a, tu, R6A.weapon_guard_pose(held_map.get(d["who"])) if use_r6_alive else "neutral", face=d.get("up_face", "angry"))
++                _occ(d["who"], t - 0.08, tu + 0.35)
++            else:
++                _occ(d["who"], t - 0.08, dur)
++            reactions.append((t, a))
++        elif verb == "huss_kata":
++            st_list = [at(x) for x in d["strike_times"]] if d.get("strike_times") else None
++            n_st = len(st_list) if st_list else int(d.get("strikes", 3))
++            gp = float(d.get("gap", 0.52))
++            SK.huss_kata(S, a, t, strikes=n_st, gap=gp,
++                         lunge=float(d.get("lunge", 0.55)), sfx=d.get("sfx", "huss_strike"),
++                         face=d.get("face", "angry"), strike_times=st_list)
++            t_k0 = st_list[0] if st_list else t
++            t_k1 = st_list[-1] if st_list else (t + max(0, n_st - 1) * gp)
++            _occ(d["who"], t_k0 - 0.16, t_k1 + 0.28)
++            reactions.append((t_k0, a))
++        elif verb == "exchange_flurry":
++            tg = actors[d["target"]]
++            busy.add(tg.name)
++            n_ex = int(d.get("exchanges", 3))
++            gp_ex = float(d.get("gap", 0.44))
++            _contact(S, a, tg, max(0.0, t - 0.20), min(dur, t + n_ex * gp_ex + 0.35))
++            SK.exchange_flurry(S, a, tg, t, exchanges=n_ex, gap=gp_ex, sfx=d.get("sfx", "sword_clash"))
++            _occ(d["who"], t - 0.16, t + max(0, n_ex - 1) * gp_ex + 0.32)
++            _occ(tg.name, t - 0.16, t + max(0, n_ex - 1) * gp_ex + 0.32)
++            reactions.append((t, a))
++        elif verb == "blitz_strike":
++            tg_spec = d["target"]
++            tg = actors[tg_spec] if isinstance(tg_spec, str) and tg_spec in actors else tg_spec
++            ap_dur = float(d.get("dur", 0.26))
++            if hasattr(tg, "name"):
++                busy.add(tg.name)
++                _contact(S, a, tg, max(0.0, t - ap_dur - 0.15), min(dur, t + 0.65))
++                _occ(tg.name, t - 0.08, t + 0.62)
++            SK.blitz_strike(S, a, tg, t, approach_dur=ap_dur,
++                            standoff=float(d.get("standoff", 1.52)), recoil=float(d.get("recoil", 2.4)),
++                            face=d.get("face", "angry"), sfx=d.get("sfx", "huss_heavy"))
++            _occ(d["who"], t - ap_dur - 0.14, t + 0.36)
++            walkers.append((max(0.0, t - ap_dur), a))
++            reactions.append((t, a))
++        elif verb == "blade_clash":
++            tg = actors[d["target"]]
++            busy.add(tg.name)
++            hd = float(d.get("hold", 0.90))
++            _contact(S, a, tg, max(0.0, t - 0.25), min(dur, t + hd + 0.35))
++            SK.blade_clash(S, a, tg, t, hold_dur=hd, sfx=d.get("sfx", "heavy_iron_clash"))
++            _occ(d["who"], t - 0.16, t + hd + 0.20)
++            _occ(tg.name, t - 0.16, t + hd + 0.20)
++            reactions.append((t, a))
++        elif verb == "parry_counter":
++            att = actors[d["attacker"]]
++            busy.add(att.name)
++            cdel = float(d.get("delay", 0.34))
++            _contact(S, a, att, max(0.0, t - 0.20), min(dur, t + cdel + 0.60))
++            SK.parry_counter(S, a, att, t, counter_delay=cdel, recoil=float(d.get("recoil", 2.6)))
++            _occ(d["who"], t - 0.14, t + cdel + 0.32)
++            _occ(att.name, t - 0.14, t + cdel + 0.58)
++            reactions.append((t, a))
++        elif verb == "knockback_skid":
++            kdur = float(d.get("dur", 0.44))
++            att_nm = d.get("attacker")
++            att_act = actors.get(att_nm) if isinstance(att_nm, str) else None
++            SK.knockback_skid(S, a, t, dist=float(d.get("dist", 3.0)), dur=kdur,
++                              face=d.get("face", "shock"), attacker=att_act)
++            _occ(d["who"], t - 0.05, t + kdur + 0.25)
++            reactions.append((t, a))
++        elif verb == "aerial_cleave":
++            jdur = float(d.get("dur", 0.58))
++            SK.aerial_cleave(S, a, d.get("to", [a.value("root.x", t), a.value("root.y", t)]), t,
++                             jump_dur=jdur, apex=float(d.get("apex", 3.8)),
++                             sfx=d.get("sfx", "earth_crater_slam"))
++            _occ(d["who"], t - jdur - 0.12, t + 0.32)
++            reactions.append((t, a))
++        elif verb == "vanguard_stance":
++            SK.vanguard_stance(a, t, style=d.get("style", "ready"), face=d.get("face"))
++            _occ(d["who"], t - 0.06, t + 0.38)
++        elif verb == "shield_ally":
++            ally_a = actors[d["ally"]]
++            t_tag = at(d["tag_at"]) if "tag_at" in d else (at(d["look_at"]) if "look_at" in d else t + 0.72)
++            R6A.shield_ally(S, a, ally_a, t, t_tag, dur, face_pain=d.get("face", "pain"))
++            _occ(d["who"], t - 0.08, dur)
++            _occ(d["ally"], t - 0.08, min(dur, t + 1.25))
++            reactions.append((t, a))
++        elif verb == "clutch_wrist":
++            cw_dur = float(d.get("dur", 1.6))
++            R6A.clutch_wrist(a, t, dur=cw_dur)
++            _occ(d["who"], t - 0.06, t + cw_dur + 0.12)
++        elif verb == "tend_hands":
++            hero_a = actors[d["ally"]]
++            th_dur = float(d.get("dur", max(2.2, dur - t - 0.1)))
++            R6A.tend_hands(S, a, hero_a, t, dur=th_dur)
++            _occ(d["who"], t - 0.06, min(dur, t + th_dur + 0.12))
++            _occ(d["ally"], t - 0.06, min(dur, t + th_dur + 0.12))
++        elif verb == "tap_holo_panic":
++            th_dur = float(d.get("dur", 1.8))
++            R6A.tap_holo_panic(S, a, t, dur=th_dur)
++            _occ(d["who"], t - 0.06, min(dur, t + th_dur + 0.15))
++        elif verb == "sword_brake_skid":
++            sb_dur = float(d.get("dur", 0.56))
++            t_gl = at(d["glance_at"]) if "glance_at" in d else None
++            R6A.sword_brake_skid(S, a, t, dist=float(d.get("dist", 2.6)), dur=sb_dur, t_glance=t_gl)
++            _occ(d["who"], t - 0.08, min(dur, (t_gl + 0.9 if t_gl else t + sb_dur + 0.35)))
++        elif verb == "lay_weapon_bow":
++            t_bow = at(d["bow_at"]) if "bow_at" in d else min(dur - 0.8, t + 1.15)
++            R6A.lay_weapon_bow(S, a, t, t_bow, dur)
++            _occ(d["who"], t - 0.08, dur)
+         elif verb == "hide":
+             a.show(t, False)
+-        elif verb == "vanish":                       # gone forever: poof of sparkles and the person disappears
++        elif verb == "vanish":
+             a.show(t, False)
+             S.effect(t, "sparkle", pos=(a.value("root.x", t), a.value("root.y", t), 2.5), n=6, area=1.6)
+             S.effect(t, "sfx", name="ui_pop", gain=0.5)
+@@ -758,7 +1036,7 @@ def build_beat(plan, i):
+         else:
+             raise ValueError("unknown verb %r in beat %d" % (verb, i))
+     for d in b.get("do", []):
+-        if d.get("do") == "turkey":                  # turkeys born from a person appear when the person vanishes
++        if d.get("do") == "turkey":
+             for tk in b.get("turkeys", []):
+                 if tk["id"] == d.get("id"):
+                     tk.setdefault("show", d.get("at", 0.0))
+@@ -767,30 +1045,44 @@ def build_beat(plan, i):
+             for tk in b.get("turkeys", []):
+                 if tk["id"] == d.get("id"):
+                     tk.setdefault("hide", d.get("at", 0.0))
+-    for name, a in actors.items():
+-        if name not in busy:
+-            SI.hold(a, 0.0, dur, kind="alive")
+-        else:
+-            U.alive_layer(a, 0.0, dur)               # busy characters never freeze between actions
+-    # held reaction poses relax back to rest after ~1.6 s unless something else moves the arms first
+-    UPPER = ("pose", "point", "wave", "shock", "selfie", "photo", "hold", "eat", "give", "sit", "lie", "sleep",
+-             "ride", "loop", "fall", "drop", "fall_back")
+-    evs = [(at(d.get("at", 0.0)), d) for d in b.get("do", []) if d.get("do") in UPPER and "who" in d]
+-    for t_, d in evs:
+-        if d["do"] != "pose" or d.get("keep"):
+-            continue
+-        nxt = min([u for u, e in evs if e["who"] == d["who"] and u > t_ + 0.01] + [dur])
+-        tr = t_ + d.get("hold", 1.6)
+-        if tr < nxt - 0.3 and tr < dur - 0.4:
+-            A.pose(actors[d["who"]], tr, "neutral")
++
++    # Native Blender (`bpy`) 3D Skill-Scale VFX (`b["vfx"]` -> `S.effects`) before beat motion driver
++    for vf in b.get("vfx", []):
++        v_copy = dict(vf)
++        t_vf = at(v_copy.pop("at", 0.0))
++        v_kind = v_copy.pop("kind")
++        S.effect(t_vf, v_kind, **v_copy)
++
++    if use_r6_alive:
++        R6A.drive_beat_motion(S, b, actors, T0, dur, held_map, occupied)
++    LS.drive_beat_faces_and_lips(S, plan, i, b, actors, T0, dur, fps=FPS)
++    if not use_r6_alive:
++        for name, a in actors.items():
++            if name not in busy:
++                SI.hold(a, 0.0, dur, kind="alive")
++            else:
++                U.alive_layer(a, 0.0, dur)
++        UPPER = ("pose", "point", "wave", "shock", "selfie", "photo", "hold", "eat", "give", "sit", "lie", "sleep",
++                 "ride", "loop", "fall", "drop", "fall_back", "slash", "cast", "dash", "guard", "kneel",
++                 "huss_kata", "blitz_strike", "blade_clash", "parry_counter", "knockback_skid", "aerial_cleave",
++                 "vanguard_stance", "exchange_flurry")
++        evs = [(at(d.get("at", 0.0)), d) for d in b.get("do", []) if d.get("do") in UPPER and "who" in d]
++        for t_, d in evs:
++            if d["do"] not in ("pose", "slash", "cast", "guard") or d.get("keep"):
++                continue
++            nxt = min([u for u, e in evs if e["who"] == d["who"] and u > t_ + 0.01] + [dur])
++            tr = t_ + d.get("hold", 1.1 if d["do"] in ("slash", "guard") else 1.6)
++            if tr < nxt - 0.3 and tr < dur - 0.4:
++                A.pose(actors[d["who"]], tr, "neutral")
++
+     add_turkeys(S, b, at, actors)
+     add_followers(S, b, at, actors, cast, i)
+-    for (na, nb, c0, c1) in b.get("contacts", []):  # intended touching: [["kai", "red", "w8", "w12"]] (holding hands)
++    for (na, nb, c0, c1) in b.get("contacts", []):
+         _contact(S, actors[na], actors[nb], at(c0), at(c1) if c1 != "end" else dur)
+-    for fr in b.get("frames", []):                   # invisible framing box for "prop:<name>" shots (aerials):
++    for fr in b.get("frames", []):
+         S.props.append(dict(kind="frame", name=fr["name"], pos=tuple(fr["pos"]), size=tuple(fr["size"]), yaw=0))
+-    for sg in b.get("signs", []):                    # floating sign: {"text": "3 DAYS", "over": "lily" | "pos": [x,y,z],
+-        show = at(sg.get("show", 0.0))               #   "show": "w0", "hide": "w5", "color": "#facc15", "size": 1.0}
++    for sg in b.get("signs", []):
++        show = at(sg.get("show", 0.0))
+         if sg.get("over") in actors:
+             o = actors[sg["over"]]
+             pos = (o.value("root.x", show), o.value("root.y", show), sg.get("z", 6.4))
+@@ -803,7 +1095,7 @@ def build_beat(plan, i):
+                             size=sg.get("size", 1.0), name="sign"))
+         S.effect(show, "sfx", name=sg.get("sfx", "ding"), gain=0.5)
+     for pr in b.get("props", []):
+-        if pr.get("prop"):                           # prop library: {"prop": "cookie_jar", "on": "dining_table", "x"}
++        if pr.get("prop"):
+             if pr.get("on"):
+                 px, py, pz = propinfo.place_on(b.get("set", "baseplate"), pr["on"], pr.get("x"), pr.get("y"))
+             else:
+@@ -811,22 +1103,29 @@ def build_beat(plan, i):
+             nm = pr.get("name", pr["prop"])
+             said = any(w and re.search(r"\b%s" % re.escape(w), b["text"].lower()) for w in nm.lower().split())
+             lp = dict(kind="lib", prop=pr["prop"], name=nm, said=said, pos=(px, py, pz),
+-                      yaw=pr.get("yaw", 0), scale=pr.get("scale", 1.0),
++                      yaw=pr.get("yaw", 0), pitch=pr.get("pitch", 0), roll=pr.get("roll", 0),
++                      scale=pr.get("scale", 1.0),
+                       size=tuple(v * pr.get("scale", 1.0) for v in propinfo.size(pr["prop"])))
+-            if pr.get("path"):          # moving prop: [[t, x, y, yaw(, z, pitch, scale)], ...], t = seconds or "wN"
++            if pr.get("path"):
+                 lp["path"] = [tuple([at(k[0]) if isinstance(k[0], str) else at(k[0])] + [float(v) for v in k[1:]])
+                               for k in pr["path"]]
+-                for k_ in range(len(lp["path"])):    # pad z with the prop's own height so 4-value keys keep it
++                for k_ in range(len(lp["path"])):
+                     if len(lp["path"][k_]) == 4:
+                         lp["path"][k_] = lp["path"][k_] + (pz,)
+-            if pr.get("show") is not None or pr.get("hide") is not None:      # {"show": "w3", "hide": "w9"}
++            if pr.get("attach"):
++                lp["attach"] = pr["attach"]
++                lp["att_t0"] = at(pr["show"]) if pr.get("show") is not None else 0.0
++                lp["att_t1"] = at(pr["hide"]) if pr.get("hide") is not None else dur
++                lp["att_back"], lp["att_z"] = pr.get("back", 0.55), pr.get("z", 3.5)
++                lp["att_pitch"], lp["att_flap"] = pr.get("pitch", 0.0), pr.get("flap", 0.0)
++                lp["att_yaw"] = pr.get("yaw_off", 0.0)
++            if pr.get("show") is not None or pr.get("hide") is not None:
+                 sh = at(pr["show"]) if pr.get("show") is not None else 0.0
+                 lp["vis"] = [[0.0, sh <= 0.0]] + ([[sh, True]] if sh > 0 else [])
+                 if pr.get("hide") is not None:
+                     lp["vis"].append([at(pr["hide"]), False])
+             S.props.append(lp)
+             continue
+-        # simple boxes: {"pos": [x, y, z_bottom], "size": [...], "color"}
+         nm = pr.get("name")
+         said = bool(nm) and any(re.search(r"\b%s" % re.escape(w), b["text"].lower()) for w in nm.lower().split())
+         S.props.append(dict(kind="box", pos=tuple(pr["pos"]), size=tuple(pr["size"]), color=pr.get("color", "#a3a2a5"),
+@@ -838,7 +1137,7 @@ def build_beat(plan, i):
+         xs = [a.value("root.x", 0) for a in actors.values()] or [0]
+         ys = [a.value("root.y", 0) for a in actors.values()] or [0]
+         ko = (min(xs) - 8, min(ys) - 4, max(xs) + 8, max(ys) + 4)
+-        avoid = tuple(set(cast.values()))           # extras never look like a story character
++        avoid = tuple(set(cast.values()))
+         if life[0]:
+             crowd.walkers(S, 0.0, dur, n=life[0], seed=11 + i, keep_out=ko, avoid=avoid)
+         if life[1]:
+@@ -847,10 +1146,312 @@ def build_beat(plan, i):
+         bus_pass(S, at(b["bus"]), direction=b.get("bus_dir", 1))
+     for name, tt, g in b.get("sfx", []):
+         S.effect(at(tt), "sfx", name=name, gain=g)
++
++    # Full-world 3D weather + True 3D Extruded Floating Overhead Rank Letters
++    w_mode = b.get("weather", plan.p.get("default_weather"))
++    if w_mode and w_mode != "none":
++        S.weather = str(w_mode)
++
++    def_tags = dict(plan.p.get("default_tags") or {})
++    beat_tags = dict(b.get("tags") or {})
++    EXTRA_RANK_POOL = (
++        ("B-RANK VANGUARD", "#93c5fd"),
++        ("C-RANK HUNTER", "#cbd5e1"),
++        ("B-RANK STRIKER", "#6ee7b7"),
++        ("HUNTER CADET", "#bae6fd"),
++        ("A-RANK KNIGHT", "#fde047"),
++    )
++    if def_tags or beat_tags or plan.p.get("extra_tags"):
++        for idx_act, act_obj in enumerate(S.actors):
++            anm = act_obj.name
++            spec = beat_tags.get(anm, def_tags.get(anm))
++            if spec is None and plan.p.get("extra_tags") and getattr(act_obj, "extra", False):
++                etxt, ecol = EXTRA_RANK_POOL[(idx_act + i) % len(EXTRA_RANK_POOL)]
++                spec = {"text": etxt, "color": ecol, "scale": 0.72}
++            if not spec or spec == "none":
++                continue
++            entries_raw = spec if isinstance(spec, list) else [spec]
++            resolved_entries = []
++            for ent in entries_raw:
++                if isinstance(ent, str):
++                    ent = {"text": ent}
++                if not ent.get("text"):
++                    continue
++                resolved_entries.append({
++                    "t": round(at(ent.get("at", 0.0)), 3),
++                    "text": str(ent["text"]),
++                    "color": str(ent.get("color", "#fde047")),
++                    "scale": float(ent.get("scale", 0.76 if getattr(act_obj, "extra", False) else 1.0)),
++                    "pop": bool(ent.get("pop", False)),
++                })
++            if resolved_entries:
++                resolved_entries.sort(key=lambda x: x["t"])
++                S.head_tags[anm] = resolved_entries
++
++    # 1) De-clip random background extras and separate any actor-vs-actor body overlaps
++    import shot_check as _SC
++    combat_pairs = {
++        frozenset((d.get("who"), d.get("target") or d.get("attacker")))
++        for d in b.get("do", [])
++        if d.get("do") in ("exchange_flurry", "blitz_strike", "blade_clash", "parry_counter", "shield_ally")
++        and d.get("who") in actors and (d.get("target") or d.get("attacker")) in actors
++    }
++    combat_actors = {nm for pair in combat_pairs for nm in pair}
++    for _pass in range(8):
++        S.prepare()
++        ext_names = {q.name for q in S.actors if getattr(q, "extra", False)}
++        if ext_names:
++            drop_ext = set()
++            for (_tc, na, nb, _ov) in S.collisions(fps=12, skip_extras=False):
++                if na in ext_names:
++                    drop_ext.add(na)
++                elif nb in ext_names:
++                    drop_ext.add(nb)
++            if drop_ext:
++                S.actors = [q for q in S.actors if q.name not in drop_ext]
++                continue
++        raw_cols = S.collisions(fps=12, skip_extras=True)
++        cols = []
++        for tc_c, na_c, nb_c, ov_c in raw_cols:
++            aa_c, ab_c = actors.get(na_c), actors.get(nb_c)
++            if aa_c and ab_c:
++                d_root = math.hypot(
++                    ab_c.value("root.x", tc_c) - aa_c.value("root.x", tc_c),
++                    ab_c.value("root.y", tc_c) - aa_c.value("root.y", tc_c),
++                )
++                if frozenset((na_c, nb_c)) in combat_pairs:
++                    if d_root >= 1.38:
++                        continue
++                elif d_root >= 1.72:
++                    continue
++            cols.append((tc_c, na_c, nb_c, ov_c))
++        if not cols:
++            break
++        tc, na, nb, ov = max(cols, key=lambda item: item[3])
++        aa = actors.get(na)
++        ab = actors.get(nb)
++        if not aa or not ab:
++            break
++        dx = ab.value("root.x", tc) - aa.value("root.x", tc)
++        dy = ab.value("root.y", tc) - aa.value("root.y", tc)
++        dist = math.hypot(dx, dy)
++        ux, uy = (dx / dist, dy / dist) if dist > 1e-3 else (1.0, 0.0)
++        push = max(0.15, (1.80 - dist) * 0.55)
++        if na in combat_actors and nb not in combat_actors:
++            weights = ((aa, 0.0), (ab, 2.0))
++        elif nb in combat_actors and na not in combat_actors:
++            weights = ((aa, -2.0), (ab, 0.0))
++        else:
++            weights = ((aa, -1.0), (ab, 1.0))
++        for act, w_sgn in weights:
++            if w_sgn == 0.0:
++                continue
++            dx_s, dy_s = w_sgn * ux * push, w_sgn * uy * push
++            act.ch["root.x"].default += dx_s
++            if act.ch["root.x"].keys:
++                act.ch["root.x"].keys = [(kt, kv + dx_s, ke) for (kt, kv, ke) in act.ch["root.x"].keys]
++            act.ch["root.y"].default += dy_s
++            if act.ch["root.y"].keys:
++                act.ch["root.y"].keys = [(kt, kv + dy_s, ke) for (kt, kv, ke) in act.ch["root.y"].keys]
++    if use_r6_alive:
++        R6A.reorient_combatants_after_declip(b, actors, T0, dur)
++
++    # 2) Then nudge any creature/familiar prop clear of cast actors (without moving the human actors!)
++    t_props = [p for p in S.props if p.get("kind") == "turkey"]
++    if t_props:
++        S.prepare()
++        for _pass in range(6):
++            moved = False
++            n_samp = max(2, int(round(dur * 12)))
++            for tp in t_props:
++                sc_t = tp.get("scale", 1.0)
++                ht = (1.1 * sc_t, 1.1 * sc_t, 3.2 * sc_t)
++                for si in range(n_samp):
++                    ts = si / 12.0
++                    vis_t = True
++                    for tv, on in tp.get("vis", [[0.0, True]]):
++                        if ts >= tv:
++                            vis_t = on
++                    if not vis_t:
++                        continue
++                    ks = sorted(tp.get("path") or [(0.0, tp["pos"][0], tp["pos"][1], 0.0, 0.0)], key=lambda k: k[0])
++                    cur = ks[0]
++                    for ka, kb in zip(ks, ks[1:]):
++                        if ka[0] <= ts <= kb[0]:
++                            u = (ts - ka[0]) / max(1e-6, kb[0] - ka[0])
++                            cur = tuple(ka[q] + (kb[q] - ka[q]) * u for q in range(5)) if len(ka) > 4 else ka
++                            break
++                        if ts > kb[0]:
++                            cur = kb
++                    cx, cy = cur[1], cur[2]
++                    cz = cur[4] if len(cur) > 4 else 0.0
++                    clo, chi = [cx - ht[0], cy - ht[1], cz], [cx + ht[0], cy + ht[1], cz + ht[2]]
++                    for act in list(S.actors):
++                        if not act.visible_at(ts):
++                            continue
++                        bb = act.bounds(ts, hair=0.0)
++                        lo, hi = [v + 0.35 for v in bb["min"]], [v - 0.35 for v in bb["max"]]
++                        ov = min(min(hi[q], chi[q]) - max(lo[q], clo[q]) for q in range(3))
++                        if ov > 0.18:
++                            if getattr(act, "extra", False):
++                                S.actors = [q for q in S.actors if q is not act]
++                                moved = True
++                                break
++                            dx = cx - act.value("root.x", ts)
++                            dy = cy - act.value("root.y", ts)
++                            dd = math.hypot(dx, dy)
++                            ux, uy = (dx / dd, dy / dd) if dd > 1e-3 else (1.0, 0.0)
++                            push = ov + 0.70
++                            px0, py0, pz0 = tp["pos"]
++                            tp["pos"] = (px0 + ux * push, py0 + uy * push, pz0)
++                            if tp.get("path"):
++                                tp["path"] = [
++                                    tuple([k[0], k[1] + ux * push, k[2] + uy * push] + list(k[3:]))
++                                    for k in tp["path"]
++                                ]
++                            moved = True
++                            break
++                    if moved:
++                        break
++                if moved:
++                    break
++            if not moved:
++                break
++
+     # shots
++    S.prepare()
+     group = list(actors.values())
+     if b.get("shots"):
++        # Resolve shot times & subdivide any >2.65s hold so long-form beats stay crisp (<=2.65s per cut, max 3s rule!)
++        raw_shots = []
+         for sh in b["shots"]:
++            t_sh = at(sh.get("at", 0.0))
++            t_sh = 0.0 if t_sh < 0.08 else round(t_sh, 3)
++            if t_sh < dur - 0.35:
++                raw_shots.append((t_sh, dict(sh)))
++        raw_shots.sort(key=lambda x: x[0])
++        if not raw_shots or raw_shots[0][0] > 0.01:
++            first_sh = dict(raw_shots[0][1]) if raw_shots else {"on": list(actors.keys())[0], "size": "medium", "az": 15}
++            first_sh["at"] = 0.0
++            raw_shots.insert(0, (0.0, first_sh))
++        dedup = []
++        for t_sh, sh in raw_shots:
++            if not dedup or t_sh - dedup[-1][0] >= 0.42:
++                dedup.append((t_sh, sh))
++        pre_expanded = []
++        cast_names = list(actors.keys())
++        principal_names = [nm for nm in cast_names if nm in getattr(R6A, "PRINCIPAL", ())]
++        for idx_s, (t0_s, sh) in enumerate(dedup):
++            t1_s = dedup[idx_s + 1][0] if idx_s + 1 < len(dedup) else dur
++            span_s = t1_s - t0_s
++            is_hero_cam = bool((sh.get("dolly_zoom") is not None and sh.get("dolly_zoom") is not False) or sh.get("bullet_time") or sh.get("zoom_inout") or sh.get("fly_from") or b.get("slowmo") or sh.get("move") == "orbit" or b.get("contacts"))
++            max_hold = 4.20 if is_hero_cam else 2.65
++            n_sub = max(1, int(math.ceil(span_s / max_hold)))
++            for sub_k in range(n_sub):
++                tc = round(t0_s + span_s * sub_k / n_sub, 3)
++                tn = round(t0_s + span_s * (sub_k + 1) / n_sub, 3)
++                if sub_k == 0:
++                    pre_expanded.append((tc, tn, sh))
++                else:
++                    # Motivated reverse/reaction coverage cut keeping editing dynamic
++                    # Never cut away to random background extras during active VFX or focal hero beats!
++                    base_on = sh.get("on")
++                    keep_hero = bool(b.get("vfx")) or (isinstance(base_on, str) and base_on == b.get("focus"))
++                    cand_who = None
++                    if keep_hero and base_on:
++                        cand_who = base_on
++                    elif isinstance(base_on, list) and base_on:
++                        cand_who = base_on[sub_k % len(base_on)]
++                    elif isinstance(base_on, str) and not base_on.startswith("prop:") and len(cast_names) > 1:
++                        pool_n = principal_names if len(principal_names) > 1 else cast_names
++                        others_n = [nm for nm in pool_n if nm != base_on] or [nm for nm in cast_names if nm != base_on]
++                        cand_who = others_n[(idx_s + sub_k) % len(others_n)] if (sub_k % 2 == 1 and others_n) else base_on
++                    else:
++                        cand_who = base_on if isinstance(base_on, str) else cast_names[0]
++                    if b.get("contacts"):
++                        alt_sz = "close" if sh.get("size") != "close" else "medium"
++                    elif keep_hero:
++                        alt_sz = "medium" if sh.get("size") == "wide" else "wide"
++                    else:
++                        alt_sz = "close" if sh.get("size") in ("medium", "wide") else "medium"
++                    base_az = float(sh.get("az", 18.0))
++                    alt_az = -base_az if abs(base_az) > 8.0 else (20.0 if (idx_s + sub_k) % 2 == 0 else -20.0)
++                    pre_expanded.append((tc, tn, {
++                        "at": tc, "on": cand_who, "size": alt_sz, "az": alt_az,
++                        "move": "push" if sub_k % 2 else "pull", "amount": 0.18,
++                    }))
++
++        # Cut on action if a single subject rotates >85 deg inside a shot hold so camera never stares at back of head
++        expanded = []
++        for tc, tn, sh in pre_expanded:
++            on_nm = sh.get("on")
++            if isinstance(on_nm, str) and on_nm in actors and (tn - tc) >= 0.95:
++                act_s = actors[on_nm]
++                y0 = math.degrees(act_s.world(min(tn - 0.05, tc + 0.15))["yaw"])
++                ym = math.degrees(act_s.world((tc + tn) * 0.5)["yaw"])
++                dyaw = abs((ym - y0 + 180.0) % 360.0 - 180.0)
++                if dyaw > 80.0:
++                    t_split = round(tc + (tn - tc) * 0.45, 3)
++                    expanded.append((tc, t_split, sh))
++                    sh2 = dict(sh, at=t_split)
++                    sh2.pop("pose_at", None)
++                    expanded.append((t_split, tn, sh2))
++                    continue
++            expanded.append((tc, tn, sh))
++
++        cast_all = [a for a in S.actors if not a.name.startswith("_spot")]   # v5: extras can block the lens too
++
++        def _eval_cut_problems(cam_obj, t0_c, t1_c):
++            C.prepare(S)
++            info_c = getattr(cam_obj, "info", None) or {}
++            subs_c = [a for a in info_c.get("subjects", []) if a.visible_at(t0_c + 0.05)]
++            if not subs_c:
++                return 0
++            errs = 0
++            ts_list = (min(t1_c - 0.02, t0_c + 0.15), (t0_c + t1_c) * 0.5)
++            back_subs = set()
++            opposing_pair = False
++            if len(subs_c) == 2:
++                ym0 = subs_c[0].world(ts_list[0])["yaw"]
++                ym1 = subs_c[1].world(ts_list[0])["yaw"]
++                opposing_pair = (-math.sin(ym0) * -math.sin(ym1) + math.cos(ym0) * math.cos(ym1)) < -0.35
++            for sa in subs_c:
++                oth_c = [a for a in cast_all if a is not sa]
++                for ts in ts_list:
++                    for m in _SC._shot_problems(S, ts, cam_obj, sa, oth_c):
++                        if len(subs_c) > 1 and m.startswith(("TINY", "EDGE: %s's head is at" % sa.name)):
++                            continue
++                        if len(subs_c) > 1 and m.startswith("BACK:"):
++                            back_subs.add(sa.name)
++                            if opposing_pair:
++                                try:
++                                    ang_m = int(m.split("faces ")[1].split(" deg")[0])
++                                except Exception:
++                                    ang_m = 180
++                                if ang_m <= 122:
++                                    continue
++                            else:
++                                continue
++                        errs += 1
++                        if os.environ.get("PLAN_DEBUG") == "2":
++                            print("      [eval] %s" % m, flush=True)
++            # v5: group shots where MOST subjects show the back of their heads read as "camera behind the crowd"
++            if len(subs_c) > 1:                       # v5: nobody named in a group shot may be seen from straight behind
++                for sa in subs_c:
++                    yv = sa.world(ts_list[1])["yaw"]
++                    pc = cam_obj.sample(ts_list[1])["pos"]
++                    hv = sa.bounds(ts_list[1])["head"]
++                    vx, vy = pc[0] - hv[0], pc[1] - hv[1]
++                    nv = math.hypot(vx, vy) or 1e-9
++                    if (-math.sin(yv) * vx + math.cos(yv) * vy) / nv < math.cos(math.radians(135)):
++                        errs += 1
++            if len(subs_c) > 1 and not opposing_pair and len(back_subs) * 2 > len(subs_c):
++                errs += len(back_subs)
++            elif len(subs_c) > 1 and subs_c[0].name in back_subs and not opposing_pair:
++                errs += 1                               # the lead subject of the shot must show a face
++            return errs
++
++        for t, t_next, sh in expanded:
+             on = sh.get("on")
+             if isinstance(on, dict):                 # frame a spot (e.g. a turkey): invisible stand-in actor there
+                 px = S.actor("_spot%d" % len(S.actors), avatar="red", x=on["x"], y=on["y"], yaw=on.get("yaw", 0))
+@@ -858,7 +1459,6 @@ def build_beat(plan, i):
+                 px.extra = False
+                 SI.hold(px, 0.0, dur, kind="dead")
+                 subj = px
+-                # a spot is usually a small creature: frame it wide from chest height (never inside it)
+                 sh = dict(sh, size="medium" if sh.get("size") in ("close", None) else sh["size"],
+                           height="chest" if sh.get("height") == "ground" else sh.get("height", "chest"))
+             else:
+@@ -867,33 +1467,226 @@ def build_beat(plan, i):
+                         pn = n[5:].lower()
+                         for pr in S.props:
+                             if pn in ((pr.get("name") or "").lower(), (pr.get("prop") or "").lower()):
++                                if pr.get("attach") in actors:      # worn prop (wings / cape): frame its wearer
++                                    return actors[pr["attach"]]
+                                 return dict(pos=pr["pos"], size=pr["size"], yaw=pr.get("yaw", 0))
+                         raise ValueError("beat %d: shot on unknown prop %r" % (i, n))
+                     return actors[n]
+                 subj = [_res(n) for n in on] if isinstance(on, list) else (_res(on) if on else group)
+-            t = at(sh.get("at", 0.0))
+-            t = 0.0 if t < 0.06 else t
+-            subj_list = subj if isinstance(subj, list) else [subj]
+-            others = [x for x in actors.values() if x not in subj_list]
++
+             c = None
+             base_az = sh.get("az", 0)
+-            for daz in (0, 45, -45, 90, -90, 135, -135):      # auto-rotate until no cast member blocks the lens
+-                c = C.shot(S, t, subj, size=sh.get("size", "medium"), height=sh.get("height", "chest"),
+-                           az=base_az + daz, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
+-                           follow=sh.get("follow", False), pose_t=at(sh["pose_at"]) if "pose_at" in sh else None,
+-                           world_az=sh.get("world_az", False))
+-                if not others or not _blocked(S, t, others):
+-                    break
+-                S.cuts.pop()
+-                c = None
++            extra_kw = {}
++            if "drift" in sh:
++                extra_kw["drift"] = sh["drift"]
++            if "fov" in sh:
++                extra_kw["fov"] = sh["fov"]
++
++            # 0) Whip-pan / camera fly-through transition if requested (only after an existing shot)
++            if sh.get("fly_from") in actors and S.cuts and t > 0.05:
++                to_a = subj[0] if isinstance(subj, list) else subj
++                if hasattr(to_a, "bounds"):
++                    c = C.fly(S, t, actors[sh["fly_from"]], to_a,
++                              side=sh.get("side"), size=sh.get("size", "close"),
++                              height=sh.get("height", "chest"), az=base_az,
++                              world_az=sh.get("world_az", False), **extra_kw)
++            elif sh.get("whip") and S.cuts and t > 0.05:
++                c = C.whip(S, t, subj, direction=sh["whip"],
++                           size=sh.get("size", "medium"), height=sh.get("height", "chest"),
++                           az=base_az, move=sh.get("move", "push"), amount=sh.get("amount", 0.20),
++                           follow=sh.get("follow", False), world_az=sh.get("world_az", False), **extra_kw)
++
++            # 1) Try OTS if requested (testing both shoulders if primary shoulder is blocked/back)
++            if c is None and sh.get("over") in actors and not isinstance(subj, list):
++                ots_sz = float(sh["size"]) if isinstance(sh.get("size"), (int, float)) else 0.72
++                sides = [sh.get("side", "right"), "left" if sh.get("side", "right") == "right" else "right"]
++                for sd in sides:
++                    cand = C.ots(S, t, subj, over=actors[sh["over"]], side=sd,
++                                 size=ots_sz, fov=float(sh.get("fov", 52.0)),
++                                 move=sh.get("move", "push"), amount=sh.get("amount", 0.18),
++                                 drift=sh.get("drift"))
++                    if _eval_cut_problems(cand, t, t_next) == 0:
++                        c = cand
++                        break
++                    S.cuts.remove((t, cand))
++
++            # 2) Search clean azimuths (first requested framing, then 58-deg diagonals, then unblocked cast single!)
+             if c is None:
+-                c = C.shot(S, t, subj, size=sh.get("size", "medium"), height=sh.get("height", "chest"),
+-                           az=base_az, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
+-                           follow=sh.get("follow", False), world_az=sh.get("world_az", False))
++                daz_list = (0, 22, -22, 44, -44, 58, -58, 180, 155, -155, 90, -90)
++                best_cfg = None
++                trials = [(subj, sh.get("world_az", False), base_az, sh.get("size", "medium"), sh.get("height", "chest"))]
++                # If single actor had a large absolute-looking az (like +-155) with world_az=False, also try az=0 front!
++                if not isinstance(subj, list) and not sh.get("world_az", False) and abs(base_az) > 65:
++                    trials.insert(0, (subj, False, 15.0 if base_az > 0 else -15.0, sh.get("size", "medium"), sh.get("height", "chest")))
++                # If group shot has actors facing opposite directions, fall back to clean actor-front single on primary subject
++                if isinstance(subj, list) and len(subj) > 1:
++                    # v5: a raised crane angle sees over heads/props before giving up the group framing
++                    trials.append((subj, sh.get("world_az", False), base_az, sh.get("size", "medium"), "high"))
++                    actor_subs = [s for s in subj if hasattr(s, "bounds")]
++                    for idx_a, asub in enumerate(actor_subs):
++                        trials.append((asub, False, 16.0 if idx_a % 2 == 0 else -16.0,
++                                       "medium" if sh.get("size") != "wide" else "wide",
++                                       "chest" if sh.get("height") == "ground" else sh.get("height", "chest")))
++                elif hasattr(subj, "bounds"):
++                    # If single actor is completely occluded in front, try elevated high-angle or unblocked co-star reaction
++                    trials.append((subj, False, 0.0, "medium", "shoulder"))
++                    # v5: keep the narrated subject on screen: raised medium/wide angles over the blockers
++                    # BEFORE cutting away to a co-star (B31 used to show Kang while Seo-Yeon fell)
++                    trials.append((subj, False, 0.0, "medium", "high"))
++                    trials.append((subj, False, 0.0, "wide", "high"))
++                    for nm_alt in cast_names:
++                        if actors[nm_alt] is not subj and actors[nm_alt].visible_at(t + 0.05):
++                            trials.append((actors[nm_alt], False, 16.0, "medium", "chest"))
++
++                found = False
++                for tr_subj, tr_waz, tr_baz, tr_sz, tr_ht in trials:
++                    for daz in daz_list:
++                        cand = C.shot(S, t, tr_subj, size=tr_sz, height=tr_ht,
++                                      az=tr_baz + daz, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
++                                      follow=sh.get("follow", False), pose_t=at(sh["pose_at"]) if "pose_at" in sh else None,
++                                      world_az=tr_waz, **extra_kw)
++                        nbad = _eval_cut_problems(cand, t, t_next)
++                        if nbad == 0:
++                            if os.environ.get("PLAN_DEBUG"):
++                                print("[plan] beat %d t=%.2f: clean az %.0f (trial %s)" % (i, t, tr_baz + daz, getattr(tr_subj, "name", "group")), flush=True)
++                            c = cand
++                            found = True
++                            break
++                        if best_cfg is None or nbad < best_cfg[0]:
++                            best_cfg = (nbad, tr_subj, tr_waz, tr_baz + daz, tr_sz, tr_ht)
++                        S.cuts.remove((t, cand))
++                    if found:
++                        break
++                if c is None:
++                    if os.environ.get("PLAN_DEBUG"):
++                        print("[plan] beat %d t=%.2f: no clean angle, best has %d problems (az %.0f)" % (i, t, best_cfg[0], best_cfg[3]), flush=True)
++                    _, b_subj, b_waz, b_az, b_sz, b_ht = best_cfg
++                    c = C.shot(S, t, b_subj, size=b_sz, height=b_ht,
++                               az=b_az, move=sh.get("move", "push"), amount=sh.get("amount", 0.25),
++                               follow=sh.get("follow", False), world_az=b_waz, **extra_kw)
++
+             if "kick" in sh:
+-                C.kick(c, at(sh["kick"]))
++                kt = at(sh["kick"])
++                if t <= kt <= t_next:
++                    C.kick(c, kt)
+             if "punch" in sh:
+-                C.punch(c, at(sh["punch"]), sh.get("punch_amount", 0.13))
++                pt = at(sh["punch"])
++                if t <= pt <= t_next:
++                    C.punch(c, pt, sh.get("punch_amount", 0.13))
++            if "shout" in sh:
++                st_s = at(sh["shout"])
++                if t <= st_s <= t_next:
++                    C.shout(c, st_s, amount=sh.get("shout_amount"))
++            if "snap_zoom" in sh:
++                sz_t = at(sh["snap_zoom"])
++                if t <= sz_t <= t_next:
++                    C.snap_zoom(c, sz_t, amount=float(sh.get("snap_amount", 0.34)),
++                                frames=int(sh.get("snap_frames", 4)),
++                                dolly=float(sh.get("snap_dolly", 0.28)))
++            if sh.get("dolly_zoom") is not None and sh.get("dolly_zoom") is not False:
++                dz = sh["dolly_zoom"]
++                if isinstance(dz, dict):
++                    dz_t0 = at(dz["at"]) if "at" in dz else t
++                    dz_dur = float(dz.get("dur", 1.15))
++                    dz_amt = float(dz.get("amount", 0.38))
++                else:
++                    dz_t0 = t if dz is True else at(dz)
++                    dz_dur = float(sh.get("zolly_dur", sh.get("dz_dur", 1.15)))
++                    dz_amt = float(sh.get("zolly_amount", sh.get("dz_amount", 0.38)))
++                if t - 0.10 <= dz_t0 <= t_next:
++                    C.dolly_zoom(c, max(t, dz_t0), dur=min(dz_dur, max(0.35, t_next - max(t, dz_t0))), amount=dz_amt)
++            if "bullet_time" in sh and sh["bullet_time"]:
++                bt = sh["bullet_time"]
++                if isinstance(bt, (list, tuple)):
++                    bt0 = at(bt[0]) if len(bt) >= 1 and bt[0] is not None else t
++                    bt1 = bt0 + float(bt[1]) if len(bt) >= 2 else t_next
++                    bt_orb = float(bt[2]) if len(bt) >= 3 else 38.0
++                    bt_zm = float(bt[3]) if len(bt) >= 4 else 0.38
++                    bt_fs = float(bt[4]) if len(bt) >= 5 else 1.24
++                    bt_zout = float(bt[5]) if len(bt) >= 6 else float(sh.get("bt_zoom_out", -0.24))
++                elif isinstance(bt, dict):
++                    bt0 = at(bt["at"]) if "at" in bt else t
++                    bt1 = at(bt["to"]) if "to" in bt else (bt0 + float(bt.get("dur", t_next - bt0)))
++                    bt_orb = float(bt.get("orbit_deg", 38.0))
++                    bt_zm = float(bt.get("zoom", 0.38))
++                    bt_fs = float(bt.get("fstop", 1.24))
++                    bt_zout = float(bt.get("zoom_out", -0.24))
++                else:
++                    bt0, bt1 = t, t_next
++                    bt_orb = float(sh.get("bt_orbit", 38.0))
++                    bt_zm = float(sh.get("bt_zoom", 0.38))
++                    bt_fs = float(sh.get("bt_fstop", 1.24))
++                    bt_zout = float(sh.get("bt_zoom_out", -0.24))
++                bt0_c = max(t, bt0)
++                bt1_c = min(t_next, bt1)
++                if bt1_c > bt0_c + 0.15:
++                    C.bullet_time(c, bt0_c, bt1_c, orbit_deg=bt_orb, zoom=bt_zm, fstop=bt_fs, zoom_out=bt_zout)
++            if "zoom_inout" in sh and sh["zoom_inout"] is not None and sh["zoom_inout"] is not False:
++                zi = sh["zoom_inout"]
++                if isinstance(zi, dict):
++                    zi_t = at(zi.get("at", t))
++                    zi_in = float(zi.get("zoom_in", 0.46))
++                    zi_out = float(zi.get("zoom_out", -0.32))
++                    zi_din = float(zi.get("in_dur", 0.22))
++                    zi_dh = float(zi.get("hold_dur", 0.09))
++                    zi_dout = float(zi.get("out_dur", 0.44))
++                    zi_dly = float(zi.get("dolly", 0.35))
++                else:
++                    zi_t = t if zi is True else at(zi)
++                    zi_in = float(sh.get("zoom_in", 0.46))
++                    zi_out = float(sh.get("zoom_out", -0.32))
++                    zi_din = float(sh.get("in_dur", 0.22))
++                    zi_dh = float(sh.get("hold_dur", 0.09))
++                    zi_dout = float(sh.get("out_dur", 0.44))
++                    zi_dly = float(sh.get("zi_dolly", 0.35))
++                if t - 0.10 <= zi_t <= t_next - 0.12:
++                    C.zoom_inout(c, max(t, zi_t), zoom_in=zi_in, zoom_out=zi_out, in_dur=zi_din, hold_dur=zi_dh, out_dur=zi_dout, dolly=zi_dly)
++            if "counter" in sh:
++                cnt_t = at(sh["counter"])
++                if t <= cnt_t <= t_next:
++                    C.counter(c, cnt_t, amount=float(sh.get("counter_amount", -0.045)),
++                              dolly=float(sh.get("counter_dolly", 0.0)))
++            if "flash" in sh:
++                fl_list = sh["flash"] if isinstance(sh["flash"], (list, tuple)) else [sh["flash"]]
++                for fl_item in fl_list:
++                    t_fl = at(fl_item)
++                    if t <= t_fl < t_next:
++                        S.effect(t_fl, "flash", dur=float(sh.get("flash_dur", 0.09)), peak=float(sh.get("flash_peak", 1.0)))
++            if "dutch" in sh and abs(float(sh["dutch"])) > 0.1:
++                dt_t = at(sh["dutch_at"]) if "dutch_at" in sh else t
++                C.dutch(c, max(t, dt_t), deg=float(sh["dutch"]))
++            if "shake" in sh:
++                shk = sh["shake"]
++                if isinstance(shk, (list, tuple)) and len(shk) >= 2:
++                    s0_t, s1_t = max(t, at(shk[0])), min(t_next, at(shk[1]))
++                else:
++                    s0_t = max(t, at(shk))
++                    s1_t = min(t_next, s0_t + float(sh.get("shake_dur", 0.36)))
++                if s1_t > s0_t + 0.04:
++                    C.shake(c, s0_t, s1_t, amp=sh.get("shake_amp"))
++            if "crash" in sh:
++                ct = at(sh["crash"])
++                if t <= ct <= t_next:
++                    C.crash(c, ct, amount=float(sh.get("crash_amount", 0.35)))
++            if sh.get("handheld"):
++                C.handheld(c, t, t_next, roll=float(sh.get("handheld_roll", 0.85)))
++            has_dyn_zoom = any(
++                bool(sh.get(k))
++                for k in ("zoom_inout", "dolly_zoom", "bullet_time", "crash", "snap_zoom", "kick", "shout")
++            )
++            if not has_dyn_zoom:
++                # Auto zoom-in/zoom-out if an impact falls inside this duel/combat shot window
++                imp_in_shot = sorted(
++                    float(ef["t"])
++                    for ef in S.effects
++                    if ef.get("kind") in ("impact", "bvfx_clash_burst") and t + 0.12 <= float(ef.get("t", -1.0)) <= t_next - 0.32
++                )
++                if b.get("mode") in ("duel", "kata") and imp_in_shot:
++                    C.zoom_inout(c, max(t, imp_in_shot[0] - 0.18), zoom_in=0.40, zoom_out=-0.26, in_dur=0.18, hold_dur=0.08, out_dur=0.42, dolly=0.32)
++                elif (t_next - t) >= 1.15 and sh.get("breathe") is not False:
++                    bz = sh.get("breathe")
++                    bz_amp = float(bz.get("amp", 0.09)) if isinstance(bz, dict) else (0.11 if sh.get("size") == "close" else 0.08)
++                    C.breathe_zoom(c, t, t_next, amp=bz_amp, dolly=0.22)
+     else:
+         _auto_shots(S, i, group, falls, walkers, reactions, dur)
+     return S
+diff --git a/bounce/tools/shot_check.py b/bounce/tools/shot_check.py
+index 0e3aaea..2660a32 100644
+--- a/bounce/tools/shot_check.py
++++ b/bounce/tools/shot_check.py
+@@ -12,8 +12,9 @@ Flags, per shot (sampled just after the cut and at its middle):
+   CLIP    bodies overlap a creature, or extras overlap cast/each other (the old check skipped extras)
+ """
+ import math
++import os
+ 
+-ASPECT = 9 / 16.0
++ASPECT = 16.0 / 9.0 if os.environ.get("TSE_ASPECT") == "16:9" else 9 / 16.0
+ 
+ 
+ def _sub(a, b):
+@@ -83,6 +84,9 @@ def _visible_prop(p, t):
+ def _prop_boxes(S, t):
+     out = []
+     for p in S.props:
++        st = str(p.get("style") or p.get("prop") or "")
++        if st.startswith("fx_") or st in ("santa_hat", "winter_scarf", "reindeer_antlers", "dragon_crown", "hunter_cloak"):
++            continue
+         if p.get("kind") in ("box", "lib") and _visible_prop(p, t):
+             x, y, z, yaw = _prop_at(p, t)
+             sx, sy, sz = p["size"]
+@@ -158,8 +162,10 @@ def _shot_problems(S, t, cam, subj, others):
+         ang = math.degrees(math.acos(max(-1, min(1, f[0] * v[0] + f[1] * v[1]))))
+         if ang > 70:                      # 70+ deg: a profile of a Roblox head reads as the back of it
+             out.append("BACK: %s faces %d deg away from the lens (side/back of the head)" % (subj.name, ang))
++    info = getattr(cam, "info", None) or {}
++    ots_fg = info.get("fg") if info.get("kind") == "ots" else None
+     for o in others:
+-        if not o.visible_at(t):
++        if not o.visible_at(t) or o is ots_fg:
+             continue
+         ob = o.bounds(t, hair=0.0)
+         lo, hi = [v + 0.15 for v in ob["min"]], [v - 0.15 for v in ob["max"]]
+@@ -178,6 +184,86 @@ def _shot_problems(S, t, cam, subj, others):
+             u = _seg_box(p, head, lo, hi)
+             if u is not None and 0.02 < u < 0.9:
+                 out.append("BLOCK: %s is between the lens and %s" % (name, subj.name))
++    out += _set_problems(S, p, fwd, right, up, th, head, depth, subj.name)
++    return out
++
++
++_COLLIDE = {}
++
++
++def _set_boxes(S):
++    """Exported set geometry AABBs (tools/export_collide.py) as an (N, 6) numpy array, or None."""
++    nm = getattr(S, "set", None)
++    if not nm:
++        return None
++    if nm not in _COLLIDE:
++        import json
++        import numpy as np
++        fp = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "render", "setlib",
++                          str(nm).split(":")[0] + ".collide.json")
++        arr = None
++        if os.path.exists(fp) and not os.environ.get("NO_SET_COLLIDE"):
++            bx = json.load(open(fp)).get("boxes") or []
++            if bx:
++                arr = np.asarray(bx, dtype=np.float64)
++                arr[:, :3] -= 0.05
++                arr[:, 3:] += 0.05
++        _COLLIDE[nm] = arr
++    return _COLLIDE[nm]
++
++
++def _ray_hits(boxes, o, dirs, tmax):
++    """For each ray o + s*d (s in (0.25, tmax)), True if it enters any box. dirs: (R, 3) unit vectors."""
++    import numpy as np
++    o = np.asarray(o, dtype=np.float64)
++    d = np.asarray(dirs, dtype=np.float64)
++    inv = 1.0 / np.where(np.abs(d) < 1e-9, 1e-9, d)                      # (R, 3)
++    lo = boxes[None, :, :3]
++    hi = boxes[None, :, 3:]
++    t0 = (lo - o[None, None, :]) * inv[:, None, :]
++    t1 = (hi - o[None, None, :]) * inv[:, None, :]
++    tn = np.minimum(t0, t1).max(axis=2)
++    tf = np.maximum(t0, t1).min(axis=2)
++    tmax = np.asarray(tmax, dtype=np.float64).reshape(-1, 1)
++    hit = (tf >= np.maximum(tn, 0.25)) & (tn < tmax)
++    return hit.any(axis=1)
++
++
++def _set_problems(S, p, fwd, right, up, th, head, depth, sname):
++    boxes = _set_boxes(S)
++    if boxes is None:
++        return []
++    import numpy as np
++    out = []
++    hp = np.asarray(head, dtype=np.float64)
++    # boxes the subject stands in / leans on never count (altar, throne steps, a wall it is backed against)
++    near_subj = ((boxes[:, 0] - 0.6 <= hp[0]) & (hp[0] <= boxes[:, 3] + 0.6) &
++                 (boxes[:, 1] - 0.6 <= hp[1]) & (hp[1] <= boxes[:, 4] + 0.6))
++    bx = boxes[~near_subj]
++    if not len(bx):
++        return out
++    pv = np.asarray(p, dtype=np.float64)
++    if ((bx[:, 0] < pv[0]) & (pv[0] < bx[:, 3]) & (bx[:, 1] < pv[1]) & (pv[1] < bx[:, 4]) &
++            (bx[:, 2] < pv[2]) & (pv[2] < bx[:, 5])).any():
++        out.append("INSIDE: the camera is inside the set geometry")
++        return out
++    dv = hp - pv
++    L = float(np.linalg.norm(dv))
++    if L > 0.5 and _ray_hits(bx, pv, (dv / L)[None, :], [L * 0.92])[0]:
++        out.append("SETBLOCK: a set piece is between the lens and %s" % sname)
++    # frame clutter: 5 x 3 rays across the frame, stopping 1.5 studs short of the subject depth
++    F, R, U = (np.asarray(v, dtype=np.float64) for v in (fwd, right, up))
++    rays, tm = [], []
++    for fx in (-0.42, -0.21, 0.0, 0.21, 0.42):
++        for fy in (-0.30, 0.0, 0.30):
++            dd = F + R * (2 * fx * th * ASPECT) + U * (2 * fy * th)
++            n = float(np.linalg.norm(dd))
++            rays.append(dd / n)
++            tm.append(max(1.0, (depth - 1.5)) * n)
++    hits = _ray_hits(bx, pv, np.asarray(rays), tm)
++    frac = float(hits.mean())
++    if frac >= 0.34:
++        out.append("CLUTTER: set geometry covers %d%% of the frame in front of %s" % (round(frac * 100), sname))
+     return out
+ 
+ 
+diff --git a/bounce/tools/vo_prep.py b/bounce/tools/vo_prep.py
+index 810315b..9f71bd4 100644
+--- a/bounce/tools/vo_prep.py
++++ b/bounce/tools/vo_prep.py
+@@ -54,9 +54,9 @@ dur = len(a) / SR
+ toks = open(script, encoding="utf8").read().split()
+ align = N.aligner()
+ T = align(a, toks)
++miss = sum(1 for x in T if x is None)
+ T = N.fill(T, toks, dur)
+ json.dump(dict(words=toks, times=[[round(s, 3), round(e, 3)] for s, e in T], duration=round(dur, 3)),
+           open(os.path.join(clip, "timings.json"), "w"), indent=0)
+-miss = sum(1 for x in align(a, toks) if x is None)
+ print("raw %.1fs  tidy %.1fs  speed %.3f  final %.1fs  words %d  unaligned %d" % (
+     len(read(raw, SR)) / SR, d0, speed, dur, len(toks), miss))
+diff --git a/rbx/outfit.py b/rbx/outfit.py
+index f095c73..7d95e27 100644
+--- a/rbx/outfit.py
++++ b/rbx/outfit.py
+@@ -45,6 +45,19 @@ def _top(part, x, y, z, nz, ny, S):
+         if style == "stripes":
+             band = (np.floor((y + 1) / 0.25) % 2) == 0
+             out[band] = trim
++        elif style == "xmas_sweater":
++            # Fair-Isle festive chest band: cream borders + geometric diamond motif across the chest
++            cream = rgb(t.get("inner", "#FDF8EE"))
++            b1 = (np.abs(y - 0.34) < 0.045) | (np.abs(y + 0.16) < 0.045)
++            out[b1] = cream
++            in_band = (y < 0.28) & (y > -0.10)
++            gx = np.abs(((x + 1.2) % 0.36) - 0.18) / 0.18
++            gy = np.abs(y - 0.09) / 0.17
++            diamonds = in_band & ((gx + gy) < 0.88)
++            dots = ((np.abs(y - 0.44) < 0.03) | (np.abs(y + 0.26) < 0.03)) & ((np.floor((x + 1.2) / 0.18) % 2) == 0)
++            out[diamonds] = cream
++            out[in_band & ((gx + gy) < 0.38)] = trim
++            out[dots] = cream
+         # neckline: a shallow scoop on the front showing skin, with a rim in the trim colour
+         scoop = 0.80 - 0.16 * (1 - np.clip(np.abs(x) / 0.5, 0, 1) ** 2)
+         neck = front & (np.abs(x) < 0.5) & (y > scoop)
+@@ -79,6 +92,56 @@ def _top(part, x, y, z, nz, ny, S):
+             out[front & (np.abs(y + 0.45) < 0.15) & (np.abs(x) < 0.17)] = np.array([0.95, 0.76, 0.2])  # buckle
+             out[front & (np.abs(y + 0.45) < 0.07) & (np.abs(x) < 0.09)] = np.array([0.08, 0.08, 0.08])
+             out[rim | neck] = fur                                                  # fur collar
++        elif style == "mage_coat":
++            # High-collar arcane coat with inner tunic, glowing rune diamond on chest, lapel trim, and rune belt
++            v_in = front & (np.abs(x) < 0.22 + 0.22 * np.clip(y, -0.2, 0.8)) & (y > -0.35)
++            out[v_in] = inner
++            lapel = front & (np.abs(np.abs(x) - (0.24 + 0.22 * np.clip(y, -0.2, 0.8))) < 0.055) & (y > -0.38)
++            out[lapel] = trim
++            crest = front & ((np.abs(x) / 0.16 + np.abs(y - 0.24) / 0.20) < 1.0)
++            out[crest] = trim
++            out[front & ((np.abs(x) / 0.08 + np.abs(y - 0.24) / 0.10) < 1.0)] = np.array([0.85, 0.97, 1.0])
++            belt = (np.abs(y + 0.44) < 0.10) & (np.abs(ny) < 0.5)
++            out[belt] = shade(base, -0.45)
++            out[front & (np.abs(y + 0.44) < 0.13) & (np.abs(x) < 0.16)] = trim
++            out[(y < -0.82) & (np.abs(ny) < 0.5)] = trim
++        elif style == "haori":
++            # Anime sword-saint haori over dark inner gi, diagonal cross-collar & obi sash
++            gi_v = front & (np.abs(x) < 0.34) & (y > -0.30)
++            out[gi_v] = inner
++            diag1 = front & (np.abs(x - 0.32 * (y - 0.10)) < 0.065) & (y > -0.30) & (y < 0.82)
++            diag2 = front & (np.abs(x + 0.32 * (y - 0.10)) < 0.055) & (y > 0.22) & (y < 0.82)
++            out[diag1 | diag2] = trim
++            obi = (y < -0.28) & (y > -0.56) & (np.abs(ny) < 0.5)
++            out[obi] = trim
++            out[(np.abs(y + 0.42) < 0.035) & (np.abs(ny) < 0.5)] = inner
++            # Geometric haori hem triangles
++            tri = (y < -0.68) & (np.abs(ny) < 0.5) & (((np.floor((x + 1.2) / 0.22) % 2) == 0))
++            out[tri] = trim
++        elif style == "armor_plate":
++            # Valkyrie / Sovereign paladin breastplate with metallic trim, core gem, and plated waist tassets
++            chest = front & (np.abs(x) < 0.72) & (y > -0.22) & (y < 0.68)
++            out[chest] = inner
++            border = chest & ((np.abs(np.abs(x) - 0.68) < 0.06) | (np.abs(y - 0.64) < 0.055) | (np.abs(y + 0.18) < 0.055))
++            out[border] = trim
++            gem = front & ((x * x / (0.14 ** 2) + (y - 0.26) ** 2 / (0.18 ** 2)) < 1.0)
++            out[gem] = trim
++            out[front & ((x * x / (0.07 ** 2) + (y - 0.26) ** 2 / (0.09 ** 2)) < 1.0)] = np.array([0.96, 0.98, 1.0])
++            belt = (np.abs(y + 0.38) < 0.11) & (np.abs(ny) < 0.5)
++            out[belt] = trim
++        elif style == "trench_chrono":
++            # Chrono courier / commander high-collar trenchcoat with diagonal brass strap & double buttons
++            v_in = front & (np.abs(x) < 0.20) & (y > -0.25)
++            out[v_in] = inner
++            strap = front & (np.abs(y - (0.62 * x + 0.12)) < 0.085)
++            out[strap] = shade(base, -0.45)
++            out[front & (np.abs(y - (0.62 * x + 0.12)) < 0.03)] = trim
++            for by in (0.36, 0.08, -0.20):
++                for bx in (-0.30, 0.30):
++                    btn = front & (((x - bx) ** 2 + (y - by) ** 2) < 0.052 ** 2)
++                    out[btn] = trim
++            out[(np.abs(y + 0.48) < 0.10) & (np.abs(ny) < 0.5)] = shade(base, -0.45)
++            out[front & (np.abs(y + 0.48) < 0.12) & (np.abs(x) < 0.15)] = trim
+     else:
+         long_sleeve = style not in ("tee", "stripes", "dress") or t.get("sleeves") == "long"
+         if t.get("sleeves") == "short":
+@@ -89,11 +152,14 @@ def _top(part, x, y, z, nz, ny, S):
+             out[band] = trim
+         cuff = (y <= cut + 0.10) & (y > cut)
+         out[cuff] = trim if style != "stripes" else shade(base, -0.2)
++        if style in ("mage_coat", "haori", "armor_plate", "trench_chrono"):
++            out[(y <= cut + 0.24) & (y > cut)] = trim                              # ornate bracer cuffs
++            out[(y > 0.52) & (np.abs(ny) < 0.6)] = trim if style == "armor_plate" else shade(base, 0.08)
+         if style == "santa":
+             out[(y <= cut + 0.22) & (y > cut)] = np.array([0.97, 0.97, 0.97])     # fur cuffs
+         out[y <= cut] = skin
+         out[ny < -0.5] = skin                    # underside of the hand
+-        out[ny > 0.5] = base                     # top of the shoulder
++        out[ny > 0.5] = trim if style == "armor_plate" else base                   # top of the shoulder
+     return out
+ 
+ 
+@@ -112,9 +178,15 @@ def _bottom(part, x, y, z, nz, ny, S):
+     if cut is not None:
+         out[y < cut] = skin
+         out[(y < cut + 0.07) & (y >= cut)] = shade(base, -0.2)
+-    out[(y < -0.70) & (y >= -0.74)] = shade(base, -0.25) if cut is None else skin   # trouser hem
+-    out[y < -0.74] = shoe
+-    out[y < -0.93] = sole
++    if style == "greaves":
++        # Tall anime armored boots / shin guards from knee (y=-0.12) down
++        out[y < -0.12] = shoe
++        out[(np.abs(y + 0.12) < 0.06) | (front & (np.abs(x) < 0.10) & (y < -0.12) & (y > -0.88))] = sole
++        out[y < -0.92] = shade(shoe, -0.35)
++    else:
++        out[(y < -0.70) & (y >= -0.74)] = shade(base, -0.25) if cut is None else skin   # trouser hem
++        out[y < -0.74] = shoe
++        out[y < -0.93] = sole
+     out[ny < -0.5] = shade(sole, -0.5)           # underside of the shoe
+     out[ny > 0.5] = base
+     if style == "jeans":
+@@ -123,13 +195,26 @@ def _bottom(part, x, y, z, nz, ny, S):
+ 
+ 
+ def paint_atlas(S, scale=2):
++    import json
+     W, H = ATLAS_W * scale, ATLAS_H * scale
+     img = np.zeros((H, W, 3))
+     filled = np.zeros((H, W), dtype=bool)
+-    mesh_dir = os.path.join(roblox_content_dir(), "avatar", "meshes")
++    mesh_dir = None
++    try:
++        mesh_dir = os.path.join(roblox_content_dir(), "avatar", "meshes")
++    except Exception:
++        pass
++    cached_parts = None
++    if not mesh_dir or not os.path.isdir(mesh_dir):
++        root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++        cached_parts = json.load(open(os.path.join(root_dir, "assets", "avatars_classic", "milo", "avatar.json")))["parts"]
++    part_map = {"torso": "Torso", "left_arm": "Left Arm", "right_arm": "Right Arm", "left_leg": "Left Leg", "right_leg": "Right Leg"}
+     rnd = np.random.RandomState(7)
+     for part, fname in PARTS.items():
+-        m = parse_mesh(open(os.path.join(mesh_dir, fname + ".mesh"), "rb").read())
++        if cached_parts is not None:
++            m = cached_parts[part_map[part]]
++        else:
++            m = parse_mesh(open(os.path.join(mesh_dir, fname + ".mesh"), "rb").read())
+         V, N, T = np.array(m["verts"]), np.array(m["normals"]), np.array(m["uvs"])
+         P = T * np.array([W, H])
+         fn = _top if part in ("torso", "left_arm", "right_arm") else _bottom

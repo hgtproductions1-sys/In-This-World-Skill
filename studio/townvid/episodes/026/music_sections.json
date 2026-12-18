@@ -1,0 +1,56 @@
+{
+  "phase1_cold_open_rush": {
+    "file": "m_the_rush.mp3",
+    "from": 0.85,
+    "to": 26.47,
+    "silence_drop_before_sec": 0.0
+  },
+  "phase2_citadel_assembly": {
+    "file": "m_rising_moon.mp3",
+    "from": 26.47,
+    "to": 54.76,
+    "silence_drop_before_sec": 0.0
+  },
+  "phase3_sss_solar_trial": {
+    "file": "m_orch_battle.wav",
+    "from": 54.76,
+    "to": 85.82,
+    "silence_drop_before_sec": 0.0
+  },
+  "phase4_seoyeon_bandaged_hands": {
+    "file": "r_first_light.wav",
+    "from": 85.82,
+    "to": 118.77,
+    "silence_drop_before_sec": 0.0
+  },
+  "phase5_crimson_gate_severance": {
+    "file": "m_evil_approach.wav",
+    "from": 119.32,
+    "to": 222.14,
+    "silence_drop_before_sec": 0.55
+  },
+  "phase6_shattered_aegis_resolve": {
+    "file": "r_rain_of_tears.mp3",
+    "from": 222.14,
+    "to": 275.16,
+    "silence_drop_before_sec": 0.0
+  },
+  "phase7_millionth_swing_sovereign": {
+    "file": "m_pursuit.wav",
+    "from": 275.86,
+    "to": 389.48,
+    "silence_drop_before_sec": 0.7
+  },
+  "phase8_16_swords_symphonic_metal": {
+    "file": "boss_battle_#2_metal_loop.wav",
+    "from": 390.08,
+    "to": 419.35,
+    "silence_drop_before_sec": 0.6
+  },
+  "phase9_golden_dawn_sunrise": {
+    "file": "r_at_home_orch.wav",
+    "from": 419.35,
+    "to": 467.26,
+    "silence_drop_before_sec": 0.0
+  }
+}

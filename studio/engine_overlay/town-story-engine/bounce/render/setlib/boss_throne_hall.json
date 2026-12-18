@@ -1,0 +1,9 @@
+{
+  "use": "abyssal boss throne hall, underground sovereign cathedral, obsidian pillars, altar, throne, mana fissures",
+  "look": "abyss_violet",
+  "surface": "tile",
+  "ambience": ["amb_dungeon", 23],
+  "stage": [-16, -9, 16, 7],
+  "lanes": [],
+  "spots": [[-13, -4.0, 25], [13, -4.0, -25], [-15, 4.5, 145], [15, 4.5, -145]]
+}

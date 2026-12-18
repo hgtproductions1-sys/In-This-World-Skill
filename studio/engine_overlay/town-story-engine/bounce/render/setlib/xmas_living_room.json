@@ -1,0 +1,10 @@
+{
+  "use": "cozy christmas eve living room, brick fireplace with stockings, indoor christmas tree with presents & toy train, family advice, hearth",
+  "look": "xmas_hearth",
+  "surface": "wood",
+  "regions": [[[-7.0, -7.0, 7.0, 3.0], "carpet"]],
+  "ambience": ["amb_hearth", 22],
+  "stage": [-10, -8, 10, 6],
+  "lanes": [],
+  "spots": []
+}

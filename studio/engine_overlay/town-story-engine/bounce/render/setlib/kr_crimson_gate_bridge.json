@@ -1,0 +1,9 @@
+{
+  "use": "Shattered Dimensional Gate Fortress Bridge, Constellation Severance Raid Frontline, Chasm Siege",
+  "look": "kr_crimson_severance",
+  "surface": "concrete",
+  "ambience": ["amb_kr_crimson_rift", 22],
+  "stage": [-19.0, -12.0, 19.0, 9.0],
+  "lanes": [[-40.0, 11.5, 40.0, 11.5]],
+  "spots": [[-16.5, -5.0, -25], [16.5, -5.0, 25], [-17.5, 3.2, -55], [17.5, 3.2, 55], [-11.5, -10.5, 0], [11.5, -10.5, 0]]
+}

@@ -1,0 +1,9 @@
+{
+  "use": "floating celestial sky sanctuary, cloud island, sword pedestal, stone sky bridge, archways, benches",
+  "look": "celestial_gold",
+  "surface": "tile",
+  "ambience": ["amb_sky", 24],
+  "stage": [-17, -7, 17, 7],
+  "lanes": [],
+  "spots": [[-14, -3.5, 25], [14, -3.5, -25], [-16, 4.5, 145], [16, 4.5, -145]]
+}

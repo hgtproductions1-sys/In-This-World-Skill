@@ -1,0 +1,9 @@
+{
+  "use": "chrono clockwork tower plaza, giant golden clockface, brass lampposts, street benches, time market boulevard",
+  "look": "anime_day",
+  "surface": "concrete",
+  "ambience": ["amb_street", 25],
+  "stage": [-18, -7, 18, 8],
+  "lanes": [[-55, 11.5, 55, 11.5], [-55, -27.0, 55, -27.0]],
+  "spots": [[-15, -4.0, 25], [15, -4.0, -25], [-18, 5.5, 145], [18, 5.5, -145]]
+}

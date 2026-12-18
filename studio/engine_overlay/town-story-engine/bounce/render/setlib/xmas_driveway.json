@@ -1,0 +1,9 @@
+{
+  "use": "snowy suburban house driveway, front yard with christmas lights, snowy sidewalk bus stop, mailbox, coming home on christmas eve",
+  "look": "xmas_day",
+  "surface": "snow",
+  "ambience": ["amb_winter", 25],
+  "stage": [-10, -16, 10, 18],
+  "lanes": [[-80, 24.0, 80, 24.0], [-80, 50.0, 80, 50.0]],
+  "spots": [[-14, 16, 20], [15, 16, -25]]
+}

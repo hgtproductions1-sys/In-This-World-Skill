@@ -1,0 +1,9 @@
+{
+  "use": "Ruined Sky-Cathedral & Abyssal Monarch Boss Sanctum, Sakuga Final Sword Duel Arena",
+  "look": "kr_sovereign_gold_storm",
+  "surface": "concrete",
+  "ambience": ["amb_kr_monarch_sanctum", 22],
+  "stage": [-20.0, -13.0, 20.0, 10.0],
+  "lanes": [],
+  "spots": [[-17.5, -5.5, -35], [17.5, -5.5, 35], [-18.5, 3.8, -65], [18.5, 3.8, 65]]
+}

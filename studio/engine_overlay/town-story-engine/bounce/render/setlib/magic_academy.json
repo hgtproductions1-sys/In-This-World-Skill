@@ -1,0 +1,9 @@
+{
+  "use": "arcane magic academy courtyard, spell duel arena, rune pedestal, castle towers, banners, benches",
+  "look": "anime_day",
+  "surface": "tile",
+  "ambience": ["amb_park", 25],
+  "stage": [-18, -8, 18, 8],
+  "lanes": [[-55, 11.5, 55, 11.5], [-55, -26.0, 55, -26.0]],
+  "spots": [[-16, -4.5, 25], [16, -4.5, -25], [-19, 5.5, 145], [19, 5.5, -145]]
+}

@@ -1,0 +1,9 @@
+{
+  "use": "Korean Light Novel Imperial Hunter Citadel, Constellation Awakening Courtyard, Sword Training Yard",
+  "look": "kr_storm_night",
+  "surface": "concrete",
+  "ambience": ["amb_kr_storm_rain", 22],
+  "stage": [-20.0, -13.0, 20.0, 9.0],
+  "lanes": [[-46.0, 12.5, 46.0, 12.5], [-42.0, -15.5, 42.0, -15.5]],
+  "spots": [[-17.5, -6.5, -35], [17.5, -6.5, 35], [-19.0, 3.5, -65], [19.0, 3.5, 65], [-13.0, -12.0, 0], [13.0, -12.0, 0]]
+}

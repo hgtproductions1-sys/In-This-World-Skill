@@ -1,0 +1,9 @@
+{
+  "use": "snowy school courtyard before winter break, holiday wreaths & fairy lights outside Maple Hill school, courtyard benches, hot cocoa",
+  "look": "xmas_day",
+  "surface": "snow",
+  "ambience": ["amb_winter", 24],
+  "stage": [-18, -5, 18, 6],
+  "lanes": [[-65, 3.2, 65, 3.2], [-65, -7.5, 65, -7.5]],
+  "spots": [[-15, -3.5, 25], [15, -3.5, -25], [-18, 4.5, 150], [18, 4.5, -150]]
+}

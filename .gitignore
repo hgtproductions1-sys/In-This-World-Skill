@@ -1,0 +1,43 @@
+# Python & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+
+# Credentials, host configs & runtime caches (never commit)
+keys.env
+*.env
+.env.*
+settings.json
+drive_upload.json
+*.pem
+*.key
+
+# Rendered media, frames, audio & heavy build tarballs
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.wav
+*.mp3
+*.ogg
+*.flac
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+segs_cpu/
+frames_cpu/
+smoke_frames/
+*.tmp.png
+audio_master.wav
+overlays.ass
+qc_report.json
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.swp
+*.swo

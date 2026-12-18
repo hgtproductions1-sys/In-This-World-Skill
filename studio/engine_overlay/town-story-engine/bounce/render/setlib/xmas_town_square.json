@@ -1,0 +1,9 @@
+{
+  "use": "christmas market plaza, town square, giant christmas tree, cocoa stall, snow globe shop, benches, christmas eve confession",
+  "look": "xmas_day",
+  "surface": "snow",
+  "ambience": ["amb_winter", 24],
+  "stage": [-16, -6, 16, 7],
+  "lanes": [[-55, 11.5, 55, 11.5], [-55, -26.0, 55, -26.0]],
+  "spots": [[-15, -5.5, 25], [15, -5.5, -25], [-18, 6.0, 145], [18, 6.0, -145]]
+}

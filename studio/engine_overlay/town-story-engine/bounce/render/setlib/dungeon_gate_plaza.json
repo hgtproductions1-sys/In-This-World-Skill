@@ -1,0 +1,9 @@
+{
+  "use": "shattered dungeon gate plaza, castle outer wall siege, abyssal rift, mana crystals, street benches, ballista",
+  "look": "abyss_violet",
+  "surface": "concrete",
+  "ambience": ["amb_dungeon", 23],
+  "stage": [-18, -7, 18, 8],
+  "lanes": [[-55, 11.5, 55, 11.5]],
+  "spots": [[-16, -4.0, 25], [16, -4.0, -25], [-19, 6.0, 145], [19, 6.0, -145]]
+}

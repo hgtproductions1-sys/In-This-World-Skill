@@ -1,0 +1,31 @@
+{
+  "name": "noel",
+  "role": "christmas boy lead (forest fair-isle sweater)",
+  "height": 1.0,
+  "body_colors": {
+    "head": "#F2C7A8",
+    "torso": "#F2C7A8",
+    "left_arm": "#F2C7A8",
+    "right_arm": "#F2C7A8",
+    "left_leg": "#F2C7A8",
+    "right_leg": "#F2C7A8"
+  },
+  "outfit": {
+    "top": {
+      "style": "xmas_sweater",
+      "color": "#1B6B3A",
+      "trim": "#C81D25",
+      "inner": "#FDF8EE"
+    },
+    "bottom": {
+      "style": "jeans",
+      "color": "#2B3E63",
+      "shoes": "#5C3A21",
+      "sole": "#F5F2EB"
+    }
+  },
+  "face": "assets/generated/faces_classic/neutral.png",
+  "accessories": [
+    139952763739095
+  ]
+}

@@ -1,0 +1,345 @@
+{
+ "3": {
+  "1": {
+   "az": 36.0,
+   "height": null,
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "4": {
+  "1": {
+   "az": -105.0,
+   "height": null,
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "8": {
+  "1": {
+   "az": 18.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "10": {
+  "1": {
+   "az": 12.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "12": {
+  "0": {
+   "az": -2.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "16": {
+  "1": {
+   "az": 145,
+   "height": null,
+   "bullet_time": null,
+   "drop": [
+    "whip"
+   ]
+  }
+ },
+ "19": {
+  "1": {
+   "az": -132.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "23": {
+  "1": {
+   "az": -44.0,
+   "height": null,
+   "bullet_time": [
+    "w5",
+    1.1,
+    40.0,
+    0.4,
+    1.24
+   ],
+   "size": "wide",
+   "drop": []
+  }
+ },
+ "25": {
+  "1": {
+   "az": -56.0,
+   "height": null,
+   "bullet_time": [
+    "w10",
+    1.0,
+    42.0,
+    0.42,
+    1.35
+   ],
+   "drop": []
+  }
+ },
+ "27": {
+  "1": {
+   "az": -118.0,
+   "height": null,
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "28": {
+  "1": {
+   "az": 14.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "30": {
+  "0": {
+   "az": 94.0,
+   "height": "ground",
+   "bullet_time": null,
+   "drop": []
+  },
+  "1": {
+   "az": 34.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "31": {
+  "0": {
+   "az": -24.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  },
+  "1": {
+   "az": 130.0,
+   "height": "high",
+   "bullet_time": null,
+   "size": "medium",
+   "drop": []
+  }
+ },
+ "32": {
+  "1": {
+   "az": 15,
+   "height": null,
+   "bullet_time": null,
+   "drop": [
+    "fly_from"
+   ]
+  }
+ },
+ "33": {
+  "1": {
+   "az": -78.0,
+   "height": "high",
+   "bullet_time": [
+    "w8",
+    1.15,
+    44.0,
+    0.44,
+    1.22
+   ],
+   "drop": []
+  }
+ },
+ "36": {
+  "1": {
+   "az": 135.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "37": {
+  "0": {
+   "az": 2.0,
+   "height": "ground",
+   "bullet_time": null,
+   "drop": []
+  },
+  "1": {
+   "az": -15.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "38": {
+  "1": {
+   "az": -18,
+   "height": null,
+   "bullet_time": [
+    "w5",
+    1.2,
+    24.0,
+    0.46,
+    1.2
+   ],
+   "drop": []
+  }
+ },
+ "40": {
+  "0": {
+   "az": 125.0,
+   "height": null,
+   "bullet_time": null,
+   "drop": []
+  },
+  "1": {
+   "az": 18,
+   "height": null,
+   "bullet_time": null,
+   "drop": [
+    "fly_from"
+   ]
+  }
+ },
+ "42": {
+  "0": {
+   "az": -76.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  },
+  "1": {
+   "az": 72.0,
+   "height": "high",
+   "bullet_time": [
+    "w10",
+    0.95,
+    40.0,
+    0.4,
+    1.35
+   ],
+   "drop": []
+  }
+ },
+ "43": {
+  "1": {
+   "az": 16.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "44": {
+  "1": {
+   "az": 76.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "45": {
+  "1": {
+   "az": 76.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "47": {
+  "1": {
+   "az": 74.0,
+   "height": "high",
+   "bullet_time": [
+    "w12",
+    1.1,
+    44.0,
+    0.42,
+    1.22
+   ],
+   "drop": []
+  }
+ },
+ "49": {
+  "1": {
+   "az": -74.0,
+   "height": "high",
+   "bullet_time": [
+    "w9",
+    1.05,
+    -40.0,
+    0.38,
+    1.24
+   ],
+   "size": "medium",
+   "drop": []
+  }
+ },
+ "50": {
+  "1": {
+   "az": -14.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "54": {
+  "1": {
+   "az": -74.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "55": {
+  "0": {
+   "az": 74.0,
+   "height": "high",
+   "bullet_time": null,
+   "drop": []
+  },
+  "1": {
+   "az": -76.0,
+   "height": "high",
+   "bullet_time": [
+    "w3",
+    1.35,
+    -50.0,
+    0.46,
+    1.2
+   ],
+   "size": "wide",
+   "drop": []
+  }
+ },
+ "57": {
+  "1": {
+   "az": -155.0,
+   "height": "ground",
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "59": {
+  "1": {
+   "az": 34.0,
+   "height": null,
+   "bullet_time": null,
+   "drop": []
+  }
+ },
+ "15": {
+  "0": {
+   "az": 36.0,
+   "height": null,
+   "bullet_time": null,
+   "size": "close",
+   "drop": []
+  }
+ }
+}
