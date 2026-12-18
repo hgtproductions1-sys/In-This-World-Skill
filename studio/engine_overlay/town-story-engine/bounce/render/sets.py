@@ -220,6 +220,56 @@ LOOKS["kr_golden_dawn"] = dict(
     sky=[(0.0, "#fff4cc"), (0.09, "#ffc782"), (0.30, "#75adf2"), (0.82, "#2764d4")],
     clouds=[(0.50, "#ffe3c2"), (0.76, "#ffffff")],
 )
+# Reference Corpus 9:16 Archetype Looks (Calibrated from 23-video Drive study)
+LOOKS["bright_blox_goopie"] = dict(
+    exposure=0.08, sat=1.18, contrast=0.05, lift=(0.0, 0.002, 0.006),
+    bloom=0.34, bloom_threshold=0.88, bloom_size=0.54,
+    haze=dict(color="#d6ecff", start=75.0, scale=190.0, max=0.58),
+    dof=((18.0, 0.0), (10.0, 2.5), (5.5, 5.2)),
+    sun=dict(energy=3.25, elev=50.0, az=-32.0, color="#fff2d8", angle=2.2),
+    ambient=dict(color="#b8c9ff", strength=0.74),
+    sky=[(0.0, "#b8e0ff"), (0.10, "#7ec0ff"), (0.38, "#3178f2"), (0.90, "#1d5bea")],
+    clouds=[(0.52, "#e6f2ff"), (0.74, "#ffffff")],
+)
+LOOKS["aura_monochrome_blackout"] = dict(
+    exposure=0.22, sat=0.30, contrast=0.14, lift=(0.010, 0.012, 0.020),
+    bloom=0.82, bloom_threshold=0.72, bloom_size=0.68,
+    haze=dict(color="#090d16", start=32.0, scale=75.0, max=0.84),
+    dof=((18.0, 1.4), (10.0, 6.2), (5.5, 10.4)),
+    sun=dict(energy=2.10, elev=44.0, az=28.0, color="#dbeafe", angle=2.4),
+    ambient=dict(color="#64748b", strength=0.78),
+    night=True,
+)
+LOOKS["kiko_noir_lantern"] = dict(
+    exposure=0.26, sat=1.12, contrast=0.09, lift=(0.016, 0.010, 0.018),
+    bloom=0.64, bloom_threshold=0.78, bloom_size=0.64,
+    haze=dict(color="#1a2244", start=38.0, scale=95.0, max=0.76),
+    dof=((18.0, 1.5), (10.0, 7.0), (5.5, 11.8)),
+    sun=dict(energy=2.35, elev=26.0, az=-48.0, color="#ffd8a8", angle=3.0),
+    ambient=dict(color="#4c5aa8", strength=0.64),
+    lights=1.0,
+    night=True,
+)
+LOOKS["sunset_poetic_lake"] = dict(
+    exposure=0.10, sat=1.16, contrast=0.05, lift=(0.016, 0.006, 0.012),
+    bloom=0.58, bloom_threshold=0.80, bloom_size=0.62,
+    haze=dict(color="#f0a894", start=52.0, scale=148.0, max=0.66),
+    dof=((18.0, 1.0), (10.0, 5.2), (5.5, 9.2)),
+    sun=dict(energy=3.10, elev=9.5, az=-76.0, color="#ffad66", angle=2.8),
+    ambient=dict(color="#b68ce0", strength=0.62),
+    sky=[(0.0, "#ffd89c"), (0.06, "#ff9a68"), (0.22, "#df6288"), (0.58, "#5e469e"), (1.0, "#24225c")],
+    clouds=[(0.5, "#dfa0b2"), (0.76, "#ffe0ba")],
+)
+LOOKS["urban_spark_night"] = dict(
+    exposure=0.30, sat=1.16, contrast=0.08, lift=(0.014, 0.010, 0.024),
+    bloom=0.74, bloom_threshold=0.76, bloom_size=0.66,
+    haze=dict(color="#161d38", start=40.0, scale=96.0, max=0.75),
+    dof=((18.0, 1.3), (10.0, 5.6), (5.5, 9.6)),
+    sun=dict(energy=2.60, elev=42.0, az=30.0, color="#d8e2ff", angle=2.5),
+    ambient=dict(color="#6d78d8", strength=0.68),
+    lights=1.0,
+    night=True,
+)
 SET_LOOK = {"baseplate": "day", "baseplate_night": "night", "driveway": "day", "interior": "interior",
             "school_hall": "hall", "school_hall_night": "hall_night", "cafeteria": "hall", "bedroom": "room",
             "park": "day", "school_front": "day",

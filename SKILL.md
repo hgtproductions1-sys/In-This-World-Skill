@@ -202,5 +202,16 @@ Open the contact sheet, thumbnail and every QA still; scrub the fights and slow-
 | `references/18_licensing.md` | Licenses and attribution |
 | `references/19_r6_rig_and_bounce_physics_bible.md` | Complete R6 rig offsets, XZY Euler inverse kinematics & Bounce spring bible |
 | `references/20_external_references_repos_and_assets.md` | Upstream repos, AI voice/ASR models, CC0 kits, OpenGameArt tracks & inventory |
-| `references/21_visual_guidelines_atlas.md` | All 20 guideline boards & Ep26 v5 QA proof renders side-by-side |
+| `references/21_visual_guidelines_atlas.md` | All 21 guideline boards, 7-archetype chart & Ep26 v5 QA proof renders side-by-side |
+| `references/22_in_this_town_reference_corpus_study.md` | 23-video "In This Town" corpus study, 7 archetypes, looks, grades, captions & multi-voice cast |
+| `references/23_autonomous_opus_grade_polishing_protocol.md` | Opus 5.5 Ep26 v1->v5 breakdown & 12-gate autonomous `polish_and_audit.py` loop |
+
+## 6. Archetype selection & autonomous Opus-grade polishing
+
+Before writing or rendering any episode, pick one of the **7 production presets** in `studio/townvid/shared/town_archetypes.py` (`bright_blox_simulator`, `aura_academy_awakening`, `noir_buddy_mystery`, `urban_power_thriller`, `poetic_sunset_drama`, `isekai_litrpg_builder`, or `kr_longform_sakuga`), validate the script (`--validate`), synthesize clean single- or multi-character dialogue with `studio/townvid/shared/multi_voice.py` (never leaving ALL-CAPS spelling bugs or `[SYSTEM]` lip-flaps), and enforce all **12 quality gates** via `studio/townvid/shared/polish_and_audit.py` (`FAIL == 0` required both pre-render and post-master).
+
+- **New 3D Looks (`sets.py`)**: `bright_blox_goopie`, `aura_monochrome_blackout`, `kiko_noir_lantern`, `sunset_poetic_lake`, `urban_spark_night`.
+- **New Color Grades (`grade.py`)**: `bright_blox`, `noir_cinema`, `poetic_sunset` (`vivid` preserved).
+- **New Transitions (`transitions.py`)**: `apply_awakening_color_drain()`, `apply_cinema_letterbox(box_aspect=1.0)`.
+- **New Caption Styles (`master.py`)**: `goopie_pop`, `kiko_cinema`, `poetic_glow` (`classic` default preserved).
 

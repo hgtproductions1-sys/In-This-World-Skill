@@ -1,7 +1,7 @@
-# 21. Visual Guidelines Atlas (All 20 Reference Sheets & Ep26 v5 Proof Renders)
+# 21. Visual Guidelines Atlas (All 21 Reference Sheets, Archetype Chart & Ep26 v5 Proof Renders)
 
-> **Purpose:** Visual engineering reference pairing all **20 curated artwork sheets, physics diagrams, Forma weapon catalogs, and Episode 26 v5 QA milestone frames** inside [`assets/guidelines/`](../assets/guidelines/) with exact measured pass metrics (`1920×1080`, `24 fps`, `467.25 s`, `11,214` frames, **`758.34 MB`**, hero graded luma **`45–100 / 255`**, **`156` VFX**, **`108` face decals**, **`0` blocking/overlap errors**, **`-14.0 LUFS` / `-1.8 dBFS`**).
-> **Canonical Sources:** [`FUTURE_GUIDELINE_SPEC.md`](../studio/townvid/episodes/026/FUTURE_GUIDELINE_SPEC.md), [`examples/ep26_one_million_mortal_swings/README.md`](../examples/ep26_one_million_mortal_swings/README.md).
+> **Purpose:** Visual engineering reference pairing all **21 curated artwork sheets, physics diagrams, Forma weapon catalogs, the 7-archetype telemetry chart, and Episode 26 v5 QA milestone frames** inside [`assets/guidelines/`](../assets/guidelines/) with exact measured pass metrics (`1920×1080`, `24 fps`, `467.25 s`, `11,214` frames, **`758.34 MB`**, hero graded luma **`45–100 / 255`**, **`156` VFX**, **`108` face decals**, **`0` blocking/overlap errors**, **`-14.0 LUFS` / `-1.8 dBFS`**).
+> **Canonical Sources:** [`FUTURE_GUIDELINE_SPEC.md`](../studio/townvid/episodes/026/FUTURE_GUIDELINE_SPEC.md), [`examples/ep26_one_million_mortal_swings/README.md`](../examples/ep26_one_million_mortal_swings/README.md), [`22_in_this_town_reference_corpus_study.md`](./22_in_this_town_reference_corpus_study.md).
 
 ---
 
@@ -219,6 +219,11 @@ Single-frame contact sheets can hide sliding boots or dead-stiff pauses between 
 | `ep26_qa_04_millionth_swing_gold_awaken.jpg` | [`09_vfx_scale_guide.md`](./09_vfx_scale_guide.md) | `#1,000,000` Sovereign Awakening `16`-sword crown & thin aura pillar |
 | `ep26_qa_05_sakuga_monarch_blade_clash.jpg` | [`07_fight_choreography.md`](./07_fight_choreography.md) | Boss duel alignment (`dot >= 0.86`) & clash spark positioning |
 | `ep26_qa_06_ending_golden_dawn_citadel.jpg` | [`10_sets_lighting_looks.md`](./10_sets_lighting_looks.md) | Warm sunrise `golden_dawn` fill & healed cast epilogue (`B63`) |
+| `in_this_town_6_archetypes_chart.jpg` | [`22_in_this_town_reference_corpus_study.md`](./22_in_this_town_reference_corpus_study.md) | Original 7-archetype telemetry chart synthesized from 23 reference videos (`WPM`, `cuts/min`, `luma_floor`, `SFX/10s`, 5-Act flow & 12-gate bar) |
+
+### 21st Asset Preview — 7-Archetype Telemetry Atlas
+
+![In This Town / In This World 7-Archetype Production Atlas](../assets/guidelines/in_this_town_6_archetypes_chart.jpg)
 
 → Return to [`SKILL.md`](../SKILL.md) or review [`15_master_qc_delivery.md`](./15_master_qc_delivery.md).
 

@@ -1,6 +1,6 @@
 # In This World Skill
 
-**The complete AI Agent Skill (`SKILL.md` + 22 stage manuals) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing long-form, 16:9 *"In This World..."* narrated action-fantasy animated stories.**
+**The complete AI Agent Skill (`SKILL.md` + 24 stage manuals) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing all 6 viral `9:16` *"In This Town"* archetypes plus long-form `16:9` *"In This World..."* action-fantasy stories — verified autonomously by the 12-gate `polish_and_audit.py` auditor.**
 
 Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)** production benchmark: `1920x1080`, `24 fps`, `467.25 s`, `11,214` frames, `-14.0 LUFS`, `0` black frames, and `0` blocking/motion/lip-sync/combat audit errors — engineered so any human creator or AI coding agent can reproduce the exact same result using **either \$0 local/free tools or paid APIs/GPUs**.
 
@@ -35,6 +35,8 @@ Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)** product
 | ![Cinematography Guideline](assets/guidelines/ep26_v4_cinematography_guideline.jpg) | ![Faces & Lip Sync Sheet](assets/guidelines/ep26_v3_faces_lipsync_sheet.jpg) | ![Blender VFX Guideline](assets/guidelines/ep26_vfx_blender_guideline.jpg) |
 | **KR Novel 18-Cast Turnaround** | **Magic & Weapons Arsenal** | **Unified VFX Library** |
 | ![KR Novel 18-Cast Sheet](assets/guidelines/forma_kr_novel_sheet.jpg) | ![Magic Arsenal Sheet](assets/guidelines/forma_magic_arsenal_sheet.jpg) | ![VFX Library Sheet](assets/guidelines/forma_vfx_library_sheet.jpg) |
+
+![In This Town / In This World 7-Archetype Production Atlas](assets/guidelines/in_this_town_6_archetypes_chart.jpg)
 
 ---
 
@@ -119,11 +121,19 @@ Follow the 8-command workflow in [`references/00_quickstart.md`](references/00_q
 | [`references/18_licensing.md`](references/18_licensing.md) | Software/media licenses & copy-paste YouTube attribution blocks |
 | [`references/19_r6_rig_and_bounce_physics_bible.md`](references/19_r6_rig_and_bounce_physics_bible.md) | R6 hierarchy, joint math, squash-and-stretch, secondary spring & physics bible |
 | [`references/20_external_references_repos_and_assets.md`](references/20_external_references_repos_and_assets.md) | Catalog of external GitHub repos, CC0 audio sources, fonts, and skills used |
-| [`references/21_visual_guidelines_atlas.md`](references/21_visual_guidelines_atlas.md) | Annotated atlas of all 20 visual guideline and lookdev sheets in assets/guidelines/ |
+| [`references/21_visual_guidelines_atlas.md`](references/21_visual_guidelines_atlas.md) | Annotated atlas of all 21 visual guideline, 7-archetype chart & lookdev sheets in `assets/guidelines/` |
+| [`references/22_in_this_town_reference_corpus_study.md`](references/22_in_this_town_reference_corpus_study.md) | 23-video *"In This Town"* telemetry study, 7 archetypes, 5 looks, 3 grades, 4 caption styles & 10-role cast |
+| [`references/23_autonomous_opus_grade_polishing_protocol.md`](references/23_autonomous_opus_grade_polishing_protocol.md) | Ep26 v1->v5 Opus 5.5 defect deconstruction & 12-gate autonomous `polish_and_audit.py` workflow |
 | [`studio/`](studio/) | Clean v5 engine overlay (`town-story-engine`), shared modules, Ep26 example, Colab/RunPod scripts |
 | [`scripts/`](scripts/) | [`setup_studio.sh`](scripts/setup_studio.sh) & [`check_env.py`](scripts/check_env.py) |
 | [`templates/`](templates/) | Starter `build_epNNN.py`, `ep_config.py`, and `script_template.md` |
 | [`examples/`](examples/ep26_one_million_mortal_swings/README.md) | Ep26 (*One Million Mortal Swings*) benchmark tour & proof boards |
+
+### Autonomous Reference & Polish Modules (`studio/townvid/shared/`)
+
+- [`town_archetypes.py`](studio/townvid/shared/town_archetypes.py) — Typed registry for all 7 production archetypes (`--list`, `--blueprint`, `--validate`).
+- [`multi_voice.py`](studio/townvid/shared/multi_voice.py) — TTS sanitizer (`clean_say`), 10-role voice presets (`kokoro` / `edge` / `elevenlabs`), and automatic pre-twist silence pauses.
+- [`polish_and_audit.py`](studio/townvid/shared/polish_and_audit.py) — 12-gate pre-render & post-master auditor (`FAIL == 0` required; OpenCV + zero-dependency `ffmpeg` fallback).
 
 ---
 

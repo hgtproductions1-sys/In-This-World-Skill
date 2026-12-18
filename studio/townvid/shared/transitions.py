@@ -536,3 +536,73 @@ def apply_ep26_transitions(clip_dir: Path | str, joined_dir: Path | str, fps: in
         flush=True,
     )
     return extra_sfx
+
+
+def apply_awakening_color_drain(
+    frames_dir: str | Path,
+    f_start: int,
+    f_end: int,
+    ramp_frames: int = 8,
+    keep_sat_boost: float = 1.25,
+    bg_sat: float = 0.14,
+) -> int:
+    """Desaturate non-emissive background surfaces while preserving vivid hero aura glow (awakening beat)."""
+    import cv2
+    import numpy as np
+
+    root = Path(frames_dir)
+    if f_end < f_start:
+        return 0
+    touched = 0
+    for fi in range(max(1, int(f_start)), int(f_end) + 1):
+        p = root / f"{fi:04d}.png"
+        if not p.exists():
+            continue
+        bgr = cv2.imread(str(p), cv2.IMREAD_COLOR)
+        if bgr is None:
+            continue
+        # Ramp in/out smoothly at boundaries
+        r_in = min(1.0, (fi - f_start + 1) / float(max(1, ramp_frames)))
+        r_out = min(1.0, (f_end - fi + 1) / float(max(1, ramp_frames)))
+        mix = min(r_in, r_out)
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV).astype(np.float32)
+        sat = hsv[..., 1] / 255.0
+        val = hsv[..., 2] / 255.0
+        # Preserve glowing high-chroma or luminous aura regions while draining muted world geometry
+        aura_mask = np.clip((sat - 0.42) * 3.0 + np.clip(val - 0.72, 0.0, 1.0) * 1.6, 0.0, 1.0)
+        target_sat = sat * (bg_sat + (keep_sat_boost - bg_sat) * aura_mask)
+        hsv[..., 1] = np.clip((sat * (1.0 - mix) + target_sat * mix) * 255.0, 0.0, 255.0)
+        out = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2BGR)
+        tmp = p.with_suffix(".tmp.png")
+        cv2.imwrite(str(tmp), out, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+        os.replace(tmp, p)
+        touched += 1
+    return touched
+
+
+def apply_cinema_letterbox(frames_dir: str | Path, box_aspect: float = 1.0) -> int:
+    """Apply clean matte black top/bottom cinema letterbox bars (e.g. 1.0 square inside 9:16 portrait)."""
+    import cv2
+
+    root = Path(frames_dir)
+    pngs = sorted(root.glob("*.png"), key=lambda q: int(q.stem) if q.stem.isdigit() else 0)
+    if not pngs or box_aspect <= 0:
+        return 0
+    touched = 0
+    for p in pngs:
+        bgr = cv2.imread(str(p), cv2.IMREAD_COLOR)
+        if bgr is None:
+            continue
+        h, w = bgr.shape[:2]
+        active_h = int(round(w / float(box_aspect)))
+        if active_h >= h - 4:
+            continue
+        bar = max(2, (h - active_h) // 2)
+        bgr[:bar, :] = 0
+        bgr[h - bar :, :] = 0
+        tmp = p.with_suffix(".tmp.png")
+        cv2.imwrite(str(tmp), bgr, [cv2.IMWRITE_PNG_COMPRESSION, 1])
+        os.replace(tmp, p)
+        touched += 1
+    return touched
+

@@ -1,3 +1,74 @@
+diff --git a/assets/generated/faces/angry.png b/assets/generated/faces/angry.png
+index 25e4bba..24f6dff 100644
+Binary files a/assets/generated/faces/angry.png and b/assets/generated/faces/angry.png differ
+diff --git a/assets/generated/faces/cry.png b/assets/generated/faces/cry.png
+index be5b4a7..71483f0 100644
+Binary files a/assets/generated/faces/cry.png and b/assets/generated/faces/cry.png differ
+diff --git a/assets/generated/faces/evil.png b/assets/generated/faces/evil.png
+index 96a8cee..89719c3 100644
+Binary files a/assets/generated/faces/evil.png and b/assets/generated/faces/evil.png differ
+diff --git a/assets/generated/faces/furious.png b/assets/generated/faces/furious.png
+index 957f8df..c638a17 100644
+Binary files a/assets/generated/faces/furious.png and b/assets/generated/faces/furious.png differ
+diff --git a/assets/generated/faces/grin.png b/assets/generated/faces/grin.png
+index b982db0..1c0b1d3 100644
+Binary files a/assets/generated/faces/grin.png and b/assets/generated/faces/grin.png differ
+diff --git a/assets/generated/faces/happy.png b/assets/generated/faces/happy.png
+index f985c58..2f2db48 100644
+Binary files a/assets/generated/faces/happy.png and b/assets/generated/faces/happy.png differ
+diff --git a/assets/generated/faces/joy.png b/assets/generated/faces/joy.png
+index 82ec647..d4fd774 100644
+Binary files a/assets/generated/faces/joy.png and b/assets/generated/faces/joy.png differ
+diff --git a/assets/generated/faces/love.png b/assets/generated/faces/love.png
+index ac24290..b269890 100644
+Binary files a/assets/generated/faces/love.png and b/assets/generated/faces/love.png differ
+diff --git a/assets/generated/faces/neutral.png b/assets/generated/faces/neutral.png
+index 529600d..751fcbe 100644
+Binary files a/assets/generated/faces/neutral.png and b/assets/generated/faces/neutral.png differ
+diff --git a/assets/generated/faces/pain.png b/assets/generated/faces/pain.png
+index e8b1dfb..b42700e 100644
+Binary files a/assets/generated/faces/pain.png and b/assets/generated/faces/pain.png differ
+diff --git a/assets/generated/faces/sad.png b/assets/generated/faces/sad.png
+index e9116c2..6694ef0 100644
+Binary files a/assets/generated/faces/sad.png and b/assets/generated/faces/sad.png differ
+diff --git a/assets/generated/faces/scream.png b/assets/generated/faces/scream.png
+index 2982d59..efac678 100644
+Binary files a/assets/generated/faces/scream.png and b/assets/generated/faces/scream.png differ
+diff --git a/assets/generated/faces/shock.png b/assets/generated/faces/shock.png
+index ac699aa..929e79a 100644
+Binary files a/assets/generated/faces/shock.png and b/assets/generated/faces/shock.png differ
+diff --git a/assets/generated/faces/smug.png b/assets/generated/faces/smug.png
+index b2d1541..bbb28d7 100644
+Binary files a/assets/generated/faces/smug.png and b/assets/generated/faces/smug.png differ
+diff --git a/assets/generated/faces/sob.png b/assets/generated/faces/sob.png
+index 9a27c1b..71483f0 100644
+Binary files a/assets/generated/faces/sob.png and b/assets/generated/faces/sob.png differ
+diff --git a/assets/generated/faces/sus.png b/assets/generated/faces/sus.png
+index c1042b2..bbb28d7 100644
+Binary files a/assets/generated/faces/sus.png and b/assets/generated/faces/sus.png differ
+diff --git a/assets/generated/faces/talk.png b/assets/generated/faces/talk.png
+index ea33e42..0510eaa 100644
+Binary files a/assets/generated/faces/talk.png and b/assets/generated/faces/talk.png differ
+diff --git a/assets/generated/faces/teary.png b/assets/generated/faces/teary.png
+index b550094..d8db0ab 100644
+Binary files a/assets/generated/faces/teary.png and b/assets/generated/faces/teary.png differ
+diff --git a/assets/generated/faces/terror.png b/assets/generated/faces/terror.png
+index b78417d..a8a7924 100644
+Binary files a/assets/generated/faces/terror.png and b/assets/generated/faces/terror.png differ
+diff --git a/assets/generated/faces/worried.png b/assets/generated/faces/worried.png
+index 32a075c..bce16d5 100644
+Binary files a/assets/generated/faces/worried.png and b/assets/generated/faces/worried.png differ
+diff --git a/assets/sfx/LICENSES.md b/assets/sfx/LICENSES.md
+index 85e8c47..c300a05 100644
+--- a/assets/sfx/LICENSES.md
++++ b/assets/sfx/LICENSES.md
+@@ -2,5 +2,6 @@
+ 
+ - `step_*`, `hit_*`, `punch*`, `metal*`, `wood_knock`, `plate`, `cloth`, `door_*`, `ui_*`: Kenney "Impact Sounds", "RPG Audio", "Interface Sounds" (kenney.nl), CC0 1.0 public domain.
+ - `bodyfall_*`, `whoosh_*`, `bird_*`, `fire_alarm`, `bus_pass`, `amb_*`: BigSoundBank.com (Joseph Sardin), royalty-free, free for commercial use. Do not resell the raw sounds.
++- `huss_cc_0..2`, `huss_cc_3x`: "Huss Huss Huss Sound Effect" by Free Sounds Library (https://www.freesoundslibrary.com/huss-huss-huss-sound-effect/), licensed CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Changes: first triple cut into single bursts, 380 Hz high-pass, soft noise gate. Attribution required in every video description that uses them.
+ 
+ Rebuild with `python bounce/tools/build_sfx_lib.py <kenney_extract_dir> <bigsoundbank_mp3_dir>`.
 diff --git a/bounce/camera/shots.py b/bounce/camera/shots.py
 index d5149bf..f035af2 100644
 --- a/bounce/camera/shots.py
@@ -495,6 +566,595 @@ index c747333..55c0e50 100644
          cone = math.cos(max(half_v, half_h) + math.radians(6))
          for name in extras:
              st = fr["actors"][name]
+diff --git a/bounce/core/picture_words.json b/bounce/core/picture_words.json
+index 960043f..2f18d18 100644
+--- a/bounce/core/picture_words.json
++++ b/bounce/core/picture_words.json
+@@ -62,7 +62,10 @@
+    ],
+    "need": [
+     "held:soda",
+-    "prop:soda"
++    "prop:soda",
++    "creature:abyss_titan",
++    "prop:fx_magic_circle_violet",
++    "held:astral_greatsword"
+    ]
+   },
+   {
+@@ -129,7 +132,9 @@
+    ],
+    "need": [
+     "prop:plates",
+-    "set:dining_room"
++    "set:dining_room",
++    "held:blank_grimoire",
++    "prop:blank_grimoire"
+    ]
+   },
+   {
+@@ -203,7 +208,9 @@
+     "set:bedroom",
+     "set:maze_deadend",
+     "set:maze_exit",
+-    "prop:door_leaf"
++    "prop:door_leaf",
++    "set:forbidden_library",
++    "set:boss_throne_hall"
+    ]
+   },
+   {
+@@ -274,7 +281,9 @@
+    ],
+    "need": [
+     "set:bedroom",
+-    "prop:mirror"
++    "prop:mirror",
++    "held:blank_grimoire",
++    "prop:blank_grimoire"
+    ]
+   },
+   {
+@@ -284,7 +293,8 @@
+     "nightlight"
+    ],
+    "need": [
+-    "prop:night-lights"
++    "prop:night-lights",
++    "creature:astral_wisp"
+    ]
+   },
+   {
+@@ -294,7 +304,11 @@
+    ],
+    "need": [
+     "prop:swing",
+-    "verb:swing"
++    "verb:swing",
++    "verb:slash",
++    "held:rusty_katana",
++    "held:astral_greatsword",
++    "held:shadow_katana"
+    ]
+   },
+   {
+@@ -312,7 +326,13 @@
+     "staircase"
+    ],
+    "need": [
+-    "prop:stairs"
++    "prop:stairs",
++    "set:magic_academy",
++    "set:boss_throne_hall",
++    "set:sky_sanctuary",
++    "set:clockwork_tower",
++    "set:forbidden_library",
++    "set:dungeon_gate_plaza"
+    ]
+   },
+   {
+@@ -322,7 +342,8 @@
+    "need": [
+     "set:dining_room",
+     "set:cafeteria",
+-    "prop:table"
++    "prop:table",
++    "set:forbidden_library"
+    ]
+   },
+   {
+@@ -340,7 +361,8 @@
+    ],
+    "need": [
+     "set:dining_room",
+-    "set:kitchen"
++    "set:kitchen",
++    "held:rusty_katana"
+    ]
+   },
+   {
+@@ -350,7 +372,9 @@
+    ],
+    "need": [
+     "set:classroom",
+-    "set:school_hall"
++    "set:school_hall",
++    "set:magic_academy",
++    "set:forbidden_library"
+    ]
+   },
+   {
+@@ -380,7 +404,9 @@
+     "set:school_hall",
+     "set:school_hall_night",
+     "set:maze_hall",
+-    "set:maze_deadend"
++    "set:maze_deadend",
++    "set:boss_throne_hall",
++    "set:forbidden_library"
+    ]
+   },
+   {
+@@ -389,7 +415,10 @@
+     "room"
+    ],
+    "need": [
+-    "set:bedroom"
++    "set:bedroom",
++    "set:forbidden_library",
++    "set:boss_throne_hall",
++    "set:xmas_living_room"
+    ]
+   },
+   {
+@@ -411,7 +440,10 @@
+    ],
+    "need": [
+     "set:school_front",
+-    "set:driveway"
++    "set:driveway",
++    "set:dungeon_gate_plaza",
++    "set:clockwork_tower",
++    "set:xmas_town_square"
+    ]
+   },
+   {
+@@ -423,7 +455,12 @@
+    "need": [
+     "set:driveway",
+     "set:bedroom",
+-    "set:dining_room"
++    "set:dining_room",
++    "set:dungeon_gate_plaza",
++    "set:clockwork_tower",
++    "set:forbidden_library",
++    "set:magic_academy",
++    "set:sky_sanctuary"
+    ]
+   },
+   {
+@@ -433,7 +470,14 @@
+    "need": [
+     "set:park",
+     "set:school_front",
+-    "prop:bench"
++    "prop:bench",
++    "set:magic_academy",
++    "set:dungeon_gate_plaza",
++    "set:sky_sanctuary",
++    "set:clockwork_tower",
++    "set:forbidden_library",
++    "set:xmas_town_square",
++    "set:xmas_school_courtyard"
+    ]
+   },
+   {
+@@ -442,7 +486,9 @@
+    ],
+    "need": [
+     "prop:slide",
+-    "verb:slide_down"
++    "verb:slide_down",
++    "verb:slide",
++    "verb:guard"
+    ]
+   },
+   {
+@@ -477,7 +523,10 @@
+     "eating"
+    ],
+    "need": [
+-    "verb:eat"
++    "verb:eat",
++    "creature:abyss_titan",
++    "creature:astral_wisp",
++    "prop:fx_arcane_beam"
+    ]
+   },
+   {
+@@ -529,7 +578,10 @@
+     "hands"
+    ],
+    "need": [
+-    "verb:give"
++    "verb:give",
++    "held:*",
++    "verb:cast",
++    "verb:hug"
+    ]
+   },
+   {
+@@ -545,7 +597,10 @@
+     "verb:fall",
+     "verb:drop",
+     "verb:fall_back",
+-    "verb:sink"
++    "verb:sink",
++    "verb:kneel",
++    "prop:fx_floating_swords",
++    "prop:fx_chrono_clockface"
+    ]
+   },
+   {
+@@ -556,7 +611,8 @@
+    ],
+    "need": [
+     "verb:jump",
+-    "verb:hop"
++    "verb:hop",
++    "verb:dash"
+    ]
+   },
+   {
+@@ -576,7 +632,8 @@
+    ],
+    "need": [
+     "bug:antennae",
+-    "verb:pop"
++    "verb:pop",
++    "creature:astral_wisp"
+    ]
+   },
+   {
+@@ -585,7 +642,13 @@
+     "waved"
+    ],
+    "need": [
+-    "verb:wave"
++    "verb:wave",
++    "verb:slash",
++    "prop:fx_sword_slash_crescent",
++    "prop:fx_crimson_slash",
++    "prop:fx_shockwave",
++    "prop:fx_bell_chime_rings",
++    "creature:astral_wisp"
+    ]
+   },
+   {
+@@ -594,7 +657,8 @@
+     "pointed"
+    ],
+    "need": [
+-    "verb:point"
++    "verb:point",
++    "prop:fx_floating_swords"
+    ]
+   },
+   {
+@@ -617,7 +681,8 @@
+     "sprinted"
+    ],
+    "need": [
+-    "verb:run"
++    "verb:run",
++    "verb:dash"
+    ]
+   },
+   {
+@@ -630,7 +695,8 @@
+    "need": [
+     "face:cry",
+     "face:sob",
+-    "face:teary"
++    "face:teary",
++    "prop:fx_teardrops"
+    ]
+   },
+   {
+@@ -652,7 +718,8 @@
+    ],
+    "need": [
+     "verb:shock",
+-    "face:shock"
++    "face:shock",
++    "face:pain"
+    ]
+   },
+   {
+@@ -668,7 +735,6 @@
+   {
+    "words": [
+     "spots",
+-    "spot",
+     "spotted"
+    ],
+    "need": [
+@@ -693,7 +759,11 @@
+    "need": [
+     "bug:wings",
+     "creature:firefly",
+-    "creature:queen"
++    "creature:queen",
++    "prop:fx_wings",
++    "prop:fx_phoenix_wings",
++    "creature:astral_wisp",
++    "creature:iron_drake"
+    ]
+   },
+   {
+@@ -762,7 +832,14 @@
+     "circle"
+    ],
+    "need": [
+-    "verb:draw"
++    "verb:draw",
++    "prop:fx_magic_circle_gold",
++    "prop:fx_magic_circle_violet",
++    "verb:cast",
++    "held:shadow_katana",
++    "held:astral_greatsword",
++    "held:rusty_katana",
++    "verb:dash"
+    ]
+   },
+   {
+@@ -787,7 +864,11 @@
+    "need": [
+     "verb:fly",
+     "verb:land",
+-    "creature:firefly"
++    "creature:firefly",
++    "creature:astral_wisp",
++    "creature:iron_drake",
++    "prop:fx_floating_swords",
++    "prop:fx_phoenix_wings"
+    ]
+   },
+   {
+@@ -808,7 +889,9 @@
+    ],
+    "need": [
+     "set:doctor_office",
+-    "verb:scoop"
++    "verb:scoop",
++    "held:alchemy_elixir",
++    "prop:alchemy_elixir"
+    ]
+   },
+   {
+@@ -923,7 +1006,11 @@
+    ],
+    "need": [
+     "set:maze_gate",
+-    "prop:maze_door"
++    "prop:maze_door",
++    "set:dungeon_gate_plaza",
++    "set:magic_academy",
++    "set:sky_sanctuary",
++    "prop:fx_portal_gate"
+    ]
+   },
+   {
+@@ -946,7 +1033,12 @@
+     "set:maze_deadend",
+     "set:maze_exit",
+     "set:maze_aerial",
+-    "prop:maze_slab"
++    "prop:maze_slab",
++    "set:dungeon_gate_plaza",
++    "set:boss_throne_hall",
++    "set:forbidden_library",
++    "set:magic_academy",
++    "set:clockwork_tower"
+    ]
+   },
+   {
+@@ -954,7 +1046,10 @@
+     "statue"
+    ],
+    "need": [
+-    "prop:statue_broken"
++    "prop:statue_broken",
++    "set:magic_academy",
++    "set:sky_sanctuary",
++    "set:boss_throne_hall"
+    ]
+   },
+   {
+@@ -995,6 +1090,182 @@
+     "verb:run",
+     "prop:finish_ribbon"
+    ]
++  },
++  {
++   "words": [
++    "trophy",
++    "trophies"
++   ],
++   "need": [
++    "held:trophy",
++    "prop:trophy"
++   ]
++  },
++  {
++   "words": [
++    "megaphone"
++   ],
++   "need": [
++    "held:megaphone",
++    "prop:megaphone"
++   ]
++  },
++  {
++   "words": [
++    "anchor"
++   ],
++   "need": [
++    "held:anchor",
++    "prop:anchor",
++    "prop:fx_magic_circle_gold"
++   ]
++  },
++  {
++   "words": [
++    "boots"
++   ],
++   "need": [
++    "prop:gold_boots",
++    "set:magic_academy",
++    "set:dungeon_gate_plaza",
++    "set:boss_throne_hall",
++    "set:sky_sanctuary",
++    "set:clockwork_tower",
++    "set:forbidden_library"
++   ]
++  },
++  {
++   "words": [
++    "basket"
++   ],
++   "need": [
++    "held:laundry_basket",
++    "prop:laundry_basket"
++   ]
++  },
++  {
++   "words": [
++    "alarm",
++    "clock"
++   ],
++   "need": [
++    "held:alarm_clock",
++    "prop:alarm_clock",
++    "set:clockwork_tower",
++    "held:chrono_pocketwatch",
++    "prop:chrono_pocketwatch",
++    "prop:fx_chrono_clockface",
++    "face:shock",
++    "verb:shock"
++   ]
++  },
++  {
++   "words": [
++    "lifebuoy"
++   ],
++   "need": [
++    "held:lifebuoy",
++    "prop:lifebuoy"
++   ]
++  },
++  {
++   "words": [
++    "gavel"
++   ],
++   "need": [
++    "held:gavel",
++    "prop:gavel"
++   ]
++  },
++  {
++   "words": [
++    "hoverboard"
++   ],
++   "need": [
++    "prop:hoverboard"
++   ]
++  },
++  {
++   "words": [
++    "plunger"
++   ],
++   "need": [
++    "held:plunger",
++    "prop:plunger"
++   ]
++  },
++  {
++   "words": [
++    "grimoire",
++    "grimoires",
++    "spellbook"
++   ],
++   "need": [
++    "held:arcane_grimoire",
++    "held:blank_grimoire",
++    "prop:arcane_grimoire",
++    "prop:blank_grimoire",
++    "set:forbidden_library"
++   ]
++  },
++  {
++   "words": [
++    "katana",
++    "greatsword"
++   ],
++   "need": [
++    "held:shadow_katana",
++    "held:astral_greatsword",
++    "held:rusty_katana",
++    "prop:shadow_katana",
++    "prop:astral_greatsword",
++    "prop:rusty_katana"
++   ]
++  },
++  {
++   "words": [
++    "shield",
++    "shields"
++   ],
++   "need": [
++    "held:spirit_shield",
++    "prop:spirit_shield",
++    "prop:fx_domain_dome",
++    "verb:guard",
++    "prop:fx_magic_circle_gold"
++   ]
++  },
++  {
++   "words": [
++    "pocketwatch"
++   ],
++   "need": [
++    "held:chrono_pocketwatch",
++    "prop:chrono_pocketwatch",
++    "prop:fx_chrono_clockface",
++    "set:clockwork_tower"
++   ]
++  },
++  {
++   "words": [
++    "elixir",
++    "potion",
++    "vial"
++   ],
++   "need": [
++    "held:alchemy_elixir",
++    "prop:alchemy_elixir"
++   ]
++  },
++  {
++   "words": [
++    "egg",
++    "eggs"
++   ],
++   "need": [
++    "held:soul_beast_egg",
++    "prop:soul_beast_egg"
++   ]
+   }
+  ]
+ }
+\ No newline at end of file
 diff --git a/bounce/core/propinfo.py b/bounce/core/propinfo.py
 index 505fd48..89b8235 100644
 --- a/bounce/core/propinfo.py
@@ -1799,6 +2459,22 @@ index 87e808e..f80d05e 100644
      return k.root
 +
 +
+diff --git a/bounce/render/setlib/north_pole.json b/bounce/render/setlib/north_pole.json
+index 1cf52f5..02fe31d 100644
+--- a/bounce/render/setlib/north_pole.json
++++ b/bounce/render/setlib/north_pole.json
+@@ -1,8 +1,8 @@
+ {
+   "use": "christmas, santa, elves, north pole, workshop, snow, presents, reindeer, sleigh",
+-  "look": "day",
+-  "surface": "grass",
+-  "ambience": null,
++  "look": "xmas_day",
++  "surface": "snow",
++  "ambience": ["amb_winter", 24],
+   "stage": [-20, -6, 20, 6],
+   "lanes": [[-60, -3.0, 60, -3.0], [-60, 3.5, 60, 3.5]],
+   "spots": [[-12, -4, 20], [-10, -5, -40], [12, -4.5, -20], [14, -3.5, 30]]
 diff --git a/bounce/render/setlib/north_pole.py b/bounce/render/setlib/north_pole.py
 index bfedb0e..edd989f 100644
 --- a/bounce/render/setlib/north_pole.py
@@ -1814,10 +2490,10 @@ index bfedb0e..edd989f 100644
          K.place("lamp", (x, 4.6, 0.05), yaw=180, scale=0.9, occ=True)
      for i in range(70):                                    # snowy pines all around, clear of the camera lane
 diff --git a/bounce/render/sets.py b/bounce/render/sets.py
-index 07ab880..0194caa 100644
+index 07ab880..5baff01 100644
 --- a/bounce/render/sets.py
 +++ b/bounce/render/sets.py
-@@ -91,9 +91,147 @@ LOOKS["dusk"] = dict(          # sunset: orange-pink sky, low warm sun, long sha
+@@ -91,9 +91,197 @@ LOOKS["dusk"] = dict(          # sunset: orange-pink sky, low warm sun, long sha
      clouds=[(0.5, "#d9879a"), (0.75, "#ffd2a8")])
  LOOKS["aerial"] = dict(LOOKS["day"], haze=None,
                         dof=((18.0, 0.0), (10.0, 0.0), (5.5, 0.0)))     # high aerials: no haze wash, no blur
@@ -1950,6 +2626,56 @@ index 07ab880..0194caa 100644
 +    sky=[(0.0, "#fff4cc"), (0.09, "#ffc782"), (0.30, "#75adf2"), (0.82, "#2764d4")],
 +    clouds=[(0.50, "#ffe3c2"), (0.76, "#ffffff")],
 +)
++# Reference Corpus 9:16 Archetype Looks (Calibrated from 23-video Drive study)
++LOOKS["bright_blox_goopie"] = dict(
++    exposure=0.08, sat=1.18, contrast=0.05, lift=(0.0, 0.002, 0.006),
++    bloom=0.34, bloom_threshold=0.88, bloom_size=0.54,
++    haze=dict(color="#d6ecff", start=75.0, scale=190.0, max=0.58),
++    dof=((18.0, 0.0), (10.0, 2.5), (5.5, 5.2)),
++    sun=dict(energy=3.25, elev=50.0, az=-32.0, color="#fff2d8", angle=2.2),
++    ambient=dict(color="#b8c9ff", strength=0.74),
++    sky=[(0.0, "#b8e0ff"), (0.10, "#7ec0ff"), (0.38, "#3178f2"), (0.90, "#1d5bea")],
++    clouds=[(0.52, "#e6f2ff"), (0.74, "#ffffff")],
++)
++LOOKS["aura_monochrome_blackout"] = dict(
++    exposure=0.22, sat=0.30, contrast=0.14, lift=(0.010, 0.012, 0.020),
++    bloom=0.82, bloom_threshold=0.72, bloom_size=0.68,
++    haze=dict(color="#090d16", start=32.0, scale=75.0, max=0.84),
++    dof=((18.0, 1.4), (10.0, 6.2), (5.5, 10.4)),
++    sun=dict(energy=2.10, elev=44.0, az=28.0, color="#dbeafe", angle=2.4),
++    ambient=dict(color="#64748b", strength=0.78),
++    night=True,
++)
++LOOKS["kiko_noir_lantern"] = dict(
++    exposure=0.26, sat=1.12, contrast=0.09, lift=(0.016, 0.010, 0.018),
++    bloom=0.64, bloom_threshold=0.78, bloom_size=0.64,
++    haze=dict(color="#1a2244", start=38.0, scale=95.0, max=0.76),
++    dof=((18.0, 1.5), (10.0, 7.0), (5.5, 11.8)),
++    sun=dict(energy=2.35, elev=26.0, az=-48.0, color="#ffd8a8", angle=3.0),
++    ambient=dict(color="#4c5aa8", strength=0.64),
++    lights=1.0,
++    night=True,
++)
++LOOKS["sunset_poetic_lake"] = dict(
++    exposure=0.10, sat=1.16, contrast=0.05, lift=(0.016, 0.006, 0.012),
++    bloom=0.58, bloom_threshold=0.80, bloom_size=0.62,
++    haze=dict(color="#f0a894", start=52.0, scale=148.0, max=0.66),
++    dof=((18.0, 1.0), (10.0, 5.2), (5.5, 9.2)),
++    sun=dict(energy=3.10, elev=9.5, az=-76.0, color="#ffad66", angle=2.8),
++    ambient=dict(color="#b68ce0", strength=0.62),
++    sky=[(0.0, "#ffd89c"), (0.06, "#ff9a68"), (0.22, "#df6288"), (0.58, "#5e469e"), (1.0, "#24225c")],
++    clouds=[(0.5, "#dfa0b2"), (0.76, "#ffe0ba")],
++)
++LOOKS["urban_spark_night"] = dict(
++    exposure=0.30, sat=1.16, contrast=0.08, lift=(0.014, 0.010, 0.024),
++    bloom=0.74, bloom_threshold=0.76, bloom_size=0.66,
++    haze=dict(color="#161d38", start=40.0, scale=96.0, max=0.75),
++    dof=((18.0, 1.3), (10.0, 5.6), (5.5, 9.6)),
++    sun=dict(energy=2.60, elev=42.0, az=30.0, color="#d8e2ff", angle=2.5),
++    ambient=dict(color="#6d78d8", strength=0.68),
++    lights=1.0,
++    night=True,
++)
  SET_LOOK = {"baseplate": "day", "baseplate_night": "night", "driveway": "day", "interior": "interior",
              "school_hall": "hall", "school_hall_night": "hall_night", "cafeteria": "hall", "bedroom": "room",
 -            "park": "day", "school_front": "day"}
@@ -1966,7 +2692,7 @@ index 07ab880..0194caa 100644
  
  
  def look_for(set_name, override=None):
-@@ -161,7 +299,13 @@ def emit_mat(name, color, strength=1.0, alpha=1.0):
+@@ -161,7 +349,13 @@ def emit_mat(name, color, strength=1.0, alpha=1.0):
          nt.links.new(em.outputs[0], mix.inputs[2])
          nt.links.new(mix.outputs[0], out.inputs["Surface"])
          try:
@@ -1981,7 +2707,7 @@ index 07ab880..0194caa 100644
          except Exception:
              pass
      else:
-@@ -602,7 +746,7 @@ def sky(scene, kind, lk):
+@@ -602,7 +796,7 @@ def sky(scene, kind, lk):
          nz = nt.nodes.new("ShaderNodeTexNoise")
          nz.noise_dimensions = "3D"
          nz.inputs["Scale"].default_value = 0.9
@@ -1990,7 +2716,7 @@ index 07ab880..0194caa 100644
          nz.inputs["Roughness"].default_value = 0.58
          L(dome, nz.inputs["Vector"])
          cov = ramp(nz.outputs["Fac"], [(0.48, "#000000"), (0.62, "#ffffff")])
-@@ -653,11 +797,12 @@ def sun(energy=2.75, elev=52, az=-38, color="#fff1dc", angle=2.0, shadow=True):
+@@ -653,11 +847,12 @@ def sun(energy=2.75, elev=52, az=-38, color="#fff1dc", angle=2.0, shadow=True):
      return s
  
  
@@ -2004,7 +2730,7 @@ index 07ab880..0194caa 100644
      ob = _link(bpy.data.objects.new("glow", L))
      ob.location = loc
      return ob
-@@ -1145,8 +1290,20 @@ def update_movers(t, cam_pos, target):
+@@ -1145,8 +1340,20 @@ def update_movers(t, cam_pos, target):
  def occluder_blocks(g, cam_pos, target):
      d = [target[i] - cam_pos[i] for i in range(3)]
      n = max(1e-6, sum(v * v for v in d) ** 0.5)
@@ -2027,7 +2753,7 @@ index 07ab880..0194caa 100644
  
  
  def mover_blocks(m, t, cam_pos, target):
-@@ -1183,8 +1340,14 @@ def precompute_shot_hides(frames, fps):
+@@ -1183,8 +1390,14 @@ def precompute_shot_hides(frames, fps):
  def apply_shot_hides(cut, t):
      for gi, g in enumerate(OCCLUDERS):
          hide = SHOT_HIDE.get(("occ", gi, cut), False)
@@ -2044,7 +2770,7 @@ index 07ab880..0194caa 100644
                  oo.hide_render = hide
      for mi, m in enumerate(MOVERS):
          vis = True
-@@ -1193,24 +1356,22 @@ def apply_shot_hides(cut, t):
+@@ -1193,24 +1406,22 @@ def apply_shot_hides(cut, t):
                  vis = v
          hide = (not vis) or SHOT_HIDE.get(("mov", mi, cut), False)
          for o in m["objs"]:
@@ -2079,7 +2805,7 @@ index 07ab880..0194caa 100644
                  oo.hide_render = hide
  
  
-@@ -1255,7 +1416,7 @@ def prop(p, fps=24):
+@@ -1255,7 +1466,7 @@ def prop(p, fps=24):
              import proplib
              r = proplib.build(p["prop"])
              r.location = (x, y, z)
@@ -2088,7 +2814,7 @@ index 07ab880..0194caa 100644
              sc = p.get("scale", 1.0)
              r.scale = (sc, sc, sc)
          elif p.get("kind") == "bus":
-@@ -1458,3 +1619,25 @@ def build_effects(data):
+@@ -1458,3 +1669,25 @@ def build_effects(data):
  
  def update_effects(frame, data, fr):
      pass
@@ -2137,10 +2863,19 @@ index e1122e8..ade1ed4 100644
          amb = [round(base, 3), round(base + dur, 3), name, db]
      return fx, amb
 diff --git a/bounce/tools/grade.py b/bounce/tools/grade.py
-index d5e91da..e193f94 100644
+index d5e91da..344d2b4 100644
 --- a/bounce/tools/grade.py
 +++ b/bounce/tools/grade.py
-@@ -26,50 +26,86 @@ PRESETS = {
+@@ -23,53 +23,95 @@ PRESETS = {
+                   sat=1.05, warm=0.04, shadow_cool=0.0, green_damp=0.3, green_warm=0.10),
+     "vivid_v1": dict(clarity=0.45, clarity_sigma=0.022, contrast=0.42, black=0.025, gamma=1.0, vibrance=0.75,
+                      sat=1.12, warm=0.05, shadow_cool=0.0, green_damp=0.3, green_warm=0.10),
++    "bright_blox": dict(clarity=0.32, clarity_sigma=0.022, contrast=0.28, black=0.008, gamma=0.88, vibrance=0.68,
++                        sat=1.12, warm=0.05, shadow_cool=0.0, green_damp=0.22, green_warm=0.08),
++    "noir_cinema": dict(clarity=0.42, clarity_sigma=0.020, contrast=0.34, black=0.014, gamma=0.95, vibrance=0.42,
++                        sat=1.02, warm=0.05, shadow_cool=0.06, green_damp=0.25, green_warm=0.05),
++    "poetic_sunset": dict(clarity=0.22, clarity_sigma=0.024, contrast=0.22, black=0.008, gamma=0.94, vibrance=0.52,
++                          sat=1.06, warm=0.08, shadow_cool=0.04, green_damp=0.20, green_warm=0.10),
  }
  
  

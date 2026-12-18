@@ -47,6 +47,8 @@ OUT_FPS = RENDER_FPS if RENDER_FPS >= 24 else 30
 CLIP = ENGINE / "bounce" / "clips" / CFG.CLIP
 TAG = "ep" + EP[-2:]
 IS_WIDE = getattr(CFG, "ASPECT", "9:16") == "16:9"
+CAPTION_STYLE = getattr(CFG, "CAPTION_STYLE", "classic")
+PROPER_NOUNS = set(getattr(CFG, "PROPER_NOUNS", ()))
 CYAN = "&H00FFDF38&"   # Electric Cyan (ASS BGR)
 _COL = {"gold": GOLD, "green": GREEN, "red": RED, "white": WHITE, "cyan": CYAN}
 GOLD_WORDS, GREEN_WORDS, RED_WORDS = set(CFG.GOLD_WORDS), set(CFG.GREEN_WORDS), set(CFG.RED_WORDS)
@@ -80,17 +82,41 @@ def ass_ts(sec: float) -> str:
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
-def color_word(raw_up: str) -> str:
-    bare = re.sub(r"[^A-Z0-9'-]+", "", raw_up)
-    if bare in RED_WORDS or raw_up in RED_WORDS:
-        c = RED
-    elif bare in GREEN_WORDS or raw_up in GREEN_WORDS:
-        c = GREEN
-    elif bare in GOLD_WORDS or raw_up in GOLD_WORDS:
-        c = GOLD
-    else:
+def color_word(raw_tok: str, force_color: str | None = None) -> str:
+    bare = re.sub(r"[^A-Z0-9'-]+", "", raw_tok.upper())
+    if force_color:
+        c = force_color
+    elif CAPTION_STYLE == "goopie_pop":
+        if raw_tok.startswith("+$") or bare in GREEN_WORDS or raw_tok.upper() in GREEN_WORDS:
+            c = GREEN
+        elif raw_tok.startswith("-$") or bare in RED_WORDS or raw_tok.upper() in RED_WORDS:
+            c = RED
+        else:
+            c = "&H0035E1FF&"  # Goopie signature bright yellow
+    elif CAPTION_STYLE == "poetic_glow":
         c = WHITE
-    return f"{{\\1c{c}}}{raw_up}"
+    else:
+        if bare in RED_WORDS or raw_tok.upper() in RED_WORDS:
+            c = RED
+        elif bare in GREEN_WORDS or raw_tok.upper() in GREEN_WORDS:
+            c = GREEN
+        elif bare in GOLD_WORDS or raw_tok.upper() in GOLD_WORDS:
+            c = GOLD
+        elif CAPTION_STYLE == "kiko_cinema":
+            c = WHITE
+        else:
+            c = WHITE
+    return f"{{\\1c{c}}}{raw_tok}"
+
+
+def _format_tok_case(tok: str) -> str:
+    t = tok.strip('"')
+    if CAPTION_STYLE in ("goopie_pop", "poetic_glow"):
+        bare = re.sub(r"[^A-Za-z0-9']+", "", t)
+        if bare == "I" or "$" in t or any(ch.isdigit() for ch in t) or bare.lower() in {n.lower() for n in PROPER_NOUNS}:
+            return t
+        return t.lower()
+    return t.upper()
 
 
 def build_ass(timings: dict, out_ass: Path) -> tuple[int, int]:
@@ -109,12 +135,19 @@ def build_ass(timings: dict, out_ass: Path) -> tuple[int, int]:
             expanded.append((w, s, e))
 
     chunks: list[tuple[list[str], float, float]] = []
-    max_chars = 24 if IS_WIDE else 14
-    max_words = 3 if IS_WIDE else 2
+    if CAPTION_STYLE in ("goopie_pop", "poetic_glow"):
+        max_words = 1
+        max_chars = 32
+    elif CAPTION_STYLE == "kiko_cinema":
+        max_words = 3
+        max_chars = 24 if IS_WIDE else 18
+    else:
+        max_chars = 24 if IS_WIDE else 14
+        max_words = 3 if IS_WIDE else 2
     i = 0
     while i < len(expanded):
         w0, s0, e0 = expanded[i]
-        cur_words = [w0.strip('"').upper()]
+        cur_words = [_format_tok_case(w0)]
         cur_end = e0
         j = i + 1
         while (
@@ -124,15 +157,35 @@ def build_ass(timings: dict, out_ass: Path) -> tuple[int, int]:
             and (expanded[j][1] - cur_end) < (0.20 if IS_WIDE else 0.16)
             and (sum(len(x) for x in cur_words) + len(cur_words) + len(expanded[j][0].strip('"'))) <= max_chars
         ):
-            cur_words.append(expanded[j][0].strip('"').upper())
+            cur_words.append(_format_tok_case(expanded[j][0]))
             cur_end = expanded[j][2]
             j += 1
         next_start = expanded[j][1] if j < len(expanded) else min(dur, cur_end + 0.25)
         chunks.append((cur_words, s0, min(next_start, cur_end + 0.22)))
         i = j
 
+    if CAPTION_STYLE == "goopie_pop":
+        font_name = "Fredoka" if (STUDIO / "town-story-engine" / "assets" / "fonts" / "Fredoka-var.ttf").exists() else "Montserrat ExtraBold"
+        fsz_sub = 64 if IS_WIDE else 104
+        mv_sub = 72 if IS_WIDE else 620
+        ol_sub = 6 if IS_WIDE else 11
+        sub_style = f"Style: SubPop,{font_name},{fsz_sub},&H0035E1FF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,1.2,0,1,{ol_sub},4,2,60,60,{mv_sub},1"
+    elif CAPTION_STYLE == "kiko_cinema":
+        fsz_sub = 62 if IS_WIDE else 88
+        mv_sub = 66 if IS_WIDE else 540
+        ol_sub = 6 if IS_WIDE else 9
+        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H00FFFFFF,&H0042B9F5,&H00000000,&H96000000,-1,0,0,0,100,100,1.4,0,1,{ol_sub},4,2,60,60,{mv_sub},1"
+    elif CAPTION_STYLE == "poetic_glow":
+        fsz_sub = 58 if IS_WIDE else 86
+        mv_sub = 66 if IS_WIDE else 600
+        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H00FFFFFF,&H00FFFFFF,&H00A85824,&H60000000,-1,0,0,0,100,100,1.0,0,1,6,2,2,60,60,{mv_sub},1"
+    elif IS_WIDE:
+        sub_style = "Style: SubPop,Montserrat ExtraBold,62,&H00FFFFFF,&H0000D4FF,&H00000000,&H96000000,-1,0,0,0,100,100,1.2,0,1,6,3,2,90,90,66,1"
+    else:
+        sub_style = "Style: SubPop,Montserrat ExtraBold,96,&H00FFFFFF,&H0000D4FF,&H00000000,&H96000000,-1,0,0,0,100,100,1.5,0,1,9,4,2,60,60,370,1"
+
     if IS_WIDE:
-        header = """[Script Info]
+        header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1920
 PlayResY: 1080
@@ -141,14 +194,14 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: SubPop,Montserrat ExtraBold,62,&H00FFFFFF,&H0000D4FF,&H00000000,&H96000000,-1,0,0,0,100,100,1.2,0,1,6,3,2,90,90,66,1
+{sub_style}
 Style: HudStat,Montserrat ExtraBold,54,&H005BFF2E,&H0000D4FF,&H00000000,&HA8000000,-1,0,0,0,100,100,1.8,0,1,6,3,8,80,80,56,1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     else:
-        header = """[Script Info]
+        header = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: 1080
 PlayResY: 1920
@@ -157,7 +210,7 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: SubPop,Montserrat ExtraBold,96,&H00FFFFFF,&H0000D4FF,&H00000000,&H96000000,-1,0,0,0,100,100,1.5,0,1,9,4,2,60,60,370,1
+{sub_style}
 Style: HudStat,Montserrat ExtraBold,84,&H005BFF2E,&H0000D4FF,&H00000000,&HA0000000,-1,0,0,0,100,100,2.0,0,1,8,4,8,50,50,240,1
 
 [Events]
@@ -167,12 +220,30 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for c_words, s, e in chunks:
         if e <= s + 0.02:
             e = s + 0.12
-        styled = " ".join(color_word(w) for w in c_words)
-        anim_tag = (
-            r"{\fscx88\fscy88\t(0,70,\fscx105\fscy105)\t(70,125,\fscx100\fscy100)}"
-            if IS_WIDE
-            else r"{\fscx82\fscy82\t(0,80,\fscx108\fscy108)\t(80,135,\fscx100\fscy100)}"
-        )
+        if CAPTION_STYLE == "kiko_cinema":
+            has_kw = any(re.sub(r"[^A-Z0-9'-]+", "", w.upper()) in (RED_WORDS | GOLD_WORDS | GREEN_WORDS) for w in c_words)
+            if has_kw:
+                styled = " ".join(color_word(w) for w in c_words)
+            else:
+                long_i = max(range(len(c_words)), key=lambda idx: len(re.sub(r"[^A-Za-z0-9]", "", c_words[idx])))
+                longest_len = len(re.sub(r"[^A-Za-z0-9]", "", c_words[long_i]))
+                styled = " ".join(
+                    color_word(w, force_color="&H0042B9F5&" if (idx == long_i and longest_len >= 4) else WHITE)
+                    for idx, w in enumerate(c_words)
+                )
+        else:
+            styled = " ".join(color_word(w) for w in c_words)
+
+        if CAPTION_STYLE == "poetic_glow":
+            anim_tag = r"{\blur2\fscx92\fscy92\t(0,110,\fscx100\fscy100)\fad(35,45)}"
+        elif CAPTION_STYLE == "goopie_pop":
+            anim_tag = r"{\fscx76\fscy76\t(0,75,\fscx110\fscy110)\t(75,135,\fscx100\fscy100)}"
+        else:
+            anim_tag = (
+                r"{\fscx88\fscy88\t(0,70,\fscx105\fscy105)\t(70,125,\fscx100\fscy100)}"
+                if IS_WIDE
+                else r"{\fscx82\fscy82\t(0,80,\fscx108\fscy108)\t(80,135,\fscx100\fscy100)}"
+            )
         lines.append(f"Dialogue: 1,{ass_ts(s)},{ass_ts(e)},SubPop,,0,0,0,,{anim_tag}{styled}")
 
     hud_hits = 0

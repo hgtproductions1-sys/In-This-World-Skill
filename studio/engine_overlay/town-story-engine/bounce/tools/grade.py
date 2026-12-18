@@ -23,6 +23,12 @@ PRESETS = {
                   sat=1.05, warm=0.04, shadow_cool=0.0, green_damp=0.3, green_warm=0.10),
     "vivid_v1": dict(clarity=0.45, clarity_sigma=0.022, contrast=0.42, black=0.025, gamma=1.0, vibrance=0.75,
                      sat=1.12, warm=0.05, shadow_cool=0.0, green_damp=0.3, green_warm=0.10),
+    "bright_blox": dict(clarity=0.32, clarity_sigma=0.022, contrast=0.28, black=0.008, gamma=0.88, vibrance=0.68,
+                        sat=1.12, warm=0.05, shadow_cool=0.0, green_damp=0.22, green_warm=0.08),
+    "noir_cinema": dict(clarity=0.42, clarity_sigma=0.020, contrast=0.34, black=0.014, gamma=0.95, vibrance=0.42,
+                        sat=1.02, warm=0.05, shadow_cool=0.06, green_damp=0.25, green_warm=0.05),
+    "poetic_sunset": dict(clarity=0.22, clarity_sigma=0.024, contrast=0.22, black=0.008, gamma=0.94, vibrance=0.52,
+                          sat=1.06, warm=0.08, shadow_cool=0.04, green_damp=0.20, green_warm=0.10),
 }
 
 
