@@ -1,6 +1,6 @@
 # Reference Example — Episode 26: *One Million Mortal Swings* (v5 Final)
 
-Episode 26 is the **locked production benchmark** from which `SKILL.md` and all `19` manuals in `references/` were derived. Every number below comes from the verified v5 release (`all_gates_passed: true`).
+Episode 26 is the **locked production benchmark** from which `SKILL.md` and all `22` manuals in `references/` were derived. Every number below comes from the verified v5 release (`all_gates_passed: true`).
 
 ---
 
@@ -40,5 +40,6 @@ Episode 26 is the **locked production benchmark** from which `SKILL.md` and all 
 |---|---|---|
 | ![Ep26 Thumbnail](../../assets/guidelines/ep26_thumbnail.jpg) | ![Fight Facing Guideline](../../assets/guidelines/ep26_v4_fight_facing_guideline.jpg) | ![Readability Lift](../../assets/guidelines/ep26_v5_readability_lift.jpg) |
 | ![Ep26 Contact Sheet](../../assets/guidelines/ep26_contact_sheet.jpg) | ![Cinematography Guideline](../../assets/guidelines/ep26_v4_cinematography_guideline.jpg) | ![Faces & Lip Sync](../../assets/guidelines/ep26_v3_faces_lipsync_sheet.jpg) |
+| ![KR Novel 18-Cast Sheet](../../assets/guidelines/forma_kr_novel_sheet.jpg) | ![Magic Arsenal Sheet](../../assets/guidelines/forma_magic_arsenal_sheet.jpg) | ![VFX Library Sheet](../../assets/guidelines/forma_vfx_library_sheet.jpg) |
 
-*(Additional high-res stills and VFX lookdev sheets live in [`../../assets/guidelines/`](../../assets/guidelines/).)*
+*(Additional high-res stills and VFX lookdev sheets live in [`../../assets/guidelines/`](../../assets/guidelines/) and are documented in [`../../references/21_visual_guidelines_atlas.md`](../../references/21_visual_guidelines_atlas.md).)*

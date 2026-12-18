@@ -1,49 +1,229 @@
-# 16 — Lessons Learned: v1 → v5 Evolution & Troubleshooting Reference
+# 16. Lessons Learned — Ep26 v1→v5 Changelog & 21 Concrete Bug-to-Fix Entries
 
-Every automated check and rule in this skill exists because skipping it caused a visible defect in an earlier Ep26 iteration.
-
----
-
-## 1. Quality Evolution (User Feedback Iterations: v1 → v5)
-
-| Version | Problem Found | Root Cause | Permanent Engineering Fix |
-|---|---|---|---|
-| **v1 → v2** | Characters stood frozen when narration wasn't strictly fighting; poses looked robotic and stuttered | Missing ambient holds; naive sinusoidal loops; flat tiny 1 m sparkles on Myth spells | Built `r6_alive.py` (Potemer `47/71/89`-frame moving holds, pelvis counter-twist preventing scissor legs, weapon guards, clause-locked speaking) + `blender_vfx.py` skill-scaled VFX |
-| **v2 → v3** | Mouths didn't match dialogue; angry characters looked worried (`/` `\` inverted brows) | Legacy face decals lacked talking visemes and proper brow slant | Built `build_expressive_faces.py` (`18 emotions × 6 states = 108` 1024×1024 decals) + RMS-gated syllable `lip_sync.py` with natural eye blinks |
-| **v3 → v4** | Fight scenes looked confusing: fighters didn't face each other, overlapped/passed through, cameras felt static | Conflicting `root.yaw` keys in slow-mo; un-clamped advance distances; no hitstop; flat camera cuts | Built `sakuga_combat.py` (`_unwrap_yaw`, `_face_xy`, `MIN_COMBAT_STANDOFF=1.56`, 2-fr `nospring` hitstop + damped recoil, Coulomb skids), `_enforce_duel_facing`, duel spectator midpoint orientation, `zoom_inout`, `bullet_cam`, and atomic `transitions.py` |
-| **v4 → v5** | Voice occasionally sounded flat/spelled ALL-CAPS words; synthetic huss wasn't authentic enough; `BLOCK 26 / SETBLOCK 10 / CLUTTER 17` framing issues; Crisis/Sanctum beats looked too dark (`luma 20–35`) | Tokenizer spelled ALL-CAPS `[SYSTEM]` text; pre-motion checks missed post-kick positions; EEVEE shadow fill starved in dark crimson/storm looks | Built `colab_viral_voice.py` (Chatterbox 500M + faster-whisper ASR loop + `_decap` fix), Free Sounds Library **CC BY 4.0** `"Huss Huss Huss"` bursts, `export_collide.py` + post-motion `shot_tuner.py` (`0/0/0`), B56 single-shot split, thin aura pillars (`×0.62` rad), and `looks_v5` readability lighting lift (`luma 45–100`) |
+> **Purpose:** Complete engineering postmortem documenting the progression from rough early prototypes (`v1`–`v3`) through fight-facing overhaul (`v4`) to the locked **Episode 26 v5 (`all_gates_passed: true`)** benchmark (`467.25 s`, `11,214` frames, `0` errors). **Every rule in `SKILL.md` exists because skipping it caused one of the defects below.**
+> **Canonical Sources:** [`FUTURE_GUIDELINE_SPEC.md`](../studio/townvid/episodes/026/FUTURE_GUIDELINE_SPEC.md), [`SKILL.md`](../SKILL.md), and engine modules across [`studio/`](../studio/).
 
 ---
 
-## 2. Concrete Operational Bugs & Exact Fixes (Lookup Table)
+## 1. Version Evolution Timeline (`v1` → `v5`)
 
-Use this lookup whenever a script errors or produces unexpected output:
+| Version | Breakthrough Focus | Quantitative Impact |
+|---|---|---|
+| **`v1` Baseline** | Initial R6 rig & story beats | Exposed foot strobing, overhead arm twists, static background statues, and flat lighting |
+| **`v2` Bounce Physics & Native VFX** | 24 fps integer gait grids (`anim.py`) + 8 native Blender `bvfx_*` generators (`blender_vfx.py`) replacing opaque `.glb` VFX | Eliminated BVH cache drops; characters stayed clearly visible inside Fresnel domes (`156` VFX) |
+| **`v3` Expressions, Lips & Viral Voice** | `18×6 = 108` face decals (`build_expressive_faces.py`), RMS-gated 4-viseme `lip_sync.py`, Chatterbox 500M + `faster-whisper` retry + viral `1.04–1.12×` lift | ASR mean `0.972`, `29` dialogue beats with `0` lip errors, crisp `"Huss!"` hook `< 1.0 s` |
+| **`v4` Sakuga Facing & Cinema Optics** | `_enforce_duel_facing`, `MIN_COMBAT_STANDOFF = 1.62`, `2`-fr hitstop + spring recoil, `sakuga_clash` / `bullet_cam` / `32` OpenCV `transitions.py` (`813` optic frames) | Facing / standoff / spectator errors dropped to **`0`**, `16` slow-mo beats `drift_errs=[]` |
+| **`v5` Readability & Tuner Lock** | `looks_v5.py` + `colab_pass2.py` dark-set lighting lift + `shot_tuner.py` (`shot_fix_v5.json`) | Hero crisis luma lifted **`20–35` -> `45–100 / 255`**, `BLOCK 0`, `SETBLOCK 0`, `CLUTTER 0`, `-14.0 LUFS` |
 
-| # | Symptom / Failure | Root Cause | Exact Fix |
-|---|---|---|---|
-| 1 | `spring_at` raises TypeError or behaves unexpectedly | Argument order confusion | Signature is **`a.spring_at(t, joints_list, spec)`** — time first, joints list second (`(0.16, 0.36)` or `"std"`). |
-| 2 | Sawtooth head/body snapping inside `0.16×` bullet-time slow-mo | Two actions writing competing `root.yaw` keys in the same time window, or wrapping `±180°` | Enforce **one `root.yaw` writer per time window** and unwrap angles via `_unwrap_yaw(cur, tgt)`. |
-| 3 | Combatants miss each other or pass right through torsos | No minimum melee standoff or missing target look-at | Always pair fighters via `exchange_flurry`/`blitz_strike`/`blade_clash` (`MIN_COMBAT_STANDOFF = 1.56` studs, `audit_ep26` enforces `>= 1.25 m`, `dot >= 0.78`). |
-| 4 | Spectators stare blankly away from a fight | Placed spectators with raw `yaw = 0.0` | Set spectator `place` yaw using `_face(x, y, duel_mid_x, duel_mid_y)`; verify with `audit_ep26.py` (`mean_dot >= 0.35`). |
-| 5 | Lone character shot faces away even though `az` looks right (e.g. Ep26 B31) | Single-subject `one()` interprets `az` relative to actor `yaw`, not world axes | Add **`world_az=True`** whenever passing world-space azimuth to a single-actor shot. |
-| 6 | `shot_tuner.py` modifies the wrong shot cut in a beat | Early warning attribution matched any cut in the beat | Attribute warnings by timestamp against cut start times: `own = max([j for j, w in enumerate(wins) if w[0] <= a + 0.08])`. |
-| 7 | `shot_tuner.py` prints `no better` on cramped two-shot (e.g. Ep26 B56) | Two characters flanked tightly by narrow set pillars leave no clear two-shot angle | Restage cramped two-shots into **two clean reaction singles** (`one` + `snap_close`) or widen actor spacing. |
-| 8 | Hero face unreadable inside glowing aura pillar or barrier dome | Dense glowing cones/domes occlude face decals or catch camera rays | Scale `bvfx_aura_pillar` thin (**×0.62 radius, ×0.80 height**) and keep `use_backface_culling = True` on `bvfx_severance_dome`. |
-| 9 | Dark crisis/sanctum beats look muddy even after `grade.py` | EEVEE renders with near-zero pixel values have no signal left to lift in post | Fix in `sets.py` **lighting/looks** (`exposure=0.42`, `ambient >= 1.15`, `sun >= 4.1`, `lift`) so graded mean luma is **`>= ~40 / 255`**, then re-render affected beats (`colab_pass2.py`). |
-| 10 | `grade.grade()` produces washed-out white/black image | Passed `uint8 (0..255)` image array | `bounce/tools/grade.py` expects **`float32` RGB normalized `[0.0, 1.0]`**. |
-| 11 | Importing `bounce/render/sets.py` outside Blender fails (`No module named 'bpy'`) | `sets.py` imports Blender API at top level | Parse/patch `LOOKS` as text outside Blender or run probes inside headless Blender (`blender -b --python ...`). |
-| 12 | `export_collide.py` crashes or leaks objects across sets | Building multiple heavy sets sequentially in one Blender process | Invoke **`export_collide.py` once per set in its own Blender process**. |
-| 13 | Chatterbox on Colab fails with `RuntimeError: operator torchvision::nms does not exist` | Colab `torch` / `torchvision` wheel ABI mismatch | Run **`pip uninstall -y torchvision`** in the Colab session before executing `colab_viral_voice.py`. |
-| 14 | `faster-whisper` throws PyAV container/demux error on WAV slice | Passing short WAV paths or incompatible file handles | Pass resampled **`float32` 16 kHz numpy arrays** directly to `asr.transcribe(a16, ...)`. |
-| 15 | Neural TTS spells out ALL-CAPS words (`"SEVERED"` → `"S-E-V..."`) | English TTS tokenizers treat uppercase words as acronyms | Run token-level **`_decap(tok)`** to title-case `>= 3`-letter uppercase tokens while sparing hyphenated ranks (`SSS-Rank`). |
-| 16 | ElevenLabs API rejects auth (`401`) or hits long-form quota wall | Wrong auth header (`Authorization: Bearer` vs `xi-api-key`) and high per-character retry volume | Pass **`xi-api-key: $ELEVENLABS_API_KEY`**; prefer GPU Chatterbox 500M for metered-free long-form multi-retry synthesis. |
-| 17 | `audit_ep26.py` fails looking up clip path from shared module | Ambiguous relative import resolution | Load `story.py` directly via `importlib.util.spec_from_file_location` from `CLIP_DIR / "story.py"`. |
-| 18 | `cpu_render.py --join-only` exceeds 600 s tool timeout | Grading `11,000+` 720p PNGs sequentially at the very end | Run rolling **`OMP_NUM_THREADS=1 pregrade.py`** inside `loops.sh` while Colab renders; final join drops to **~1.9 min**. |
-| 19 | Re-running `--join-only` fails with `FileNotFoundError` on `.tmp.png` | Interrupted atomic write left orphan `*.tmp.png` inside `frames_cpu/` | Run `find .../frames_cpu -name '*.tmp.png' -delete` before retrying `--join-only`. |
-| 20 | Long pull/render job silently dies after ~10–25 min | Agent shell or session command timeout cleans up child processes | Launch long workers completely detached: **`setsid nohup <cmd> > log 2>&1 & disown`**. |
-| 21 | `pgrep -f ep26_v5_daemon.py` returns true even when daemon is dead | `pgrep -f` matches its own `bash -c "pgrep -f ..."` subshell command line | Always wrap first char in brackets: **`pgrep -f '[e]p26_v5_daemon.py'`**. |
-| 22 | Inline `bash` heredoc `cat <<EOF` corrupts Python f-strings, `$vars`, or `\n` | Unquoted heredoc expands shell variables and backslashes | Always single-quote heredoc delimiter: **`cat <<'EOF'`**. |
-| 23 | `ModuleNotFoundError: No module named 'soundfile'` / `'cv2'` | Invoked system `python3` instead of studio venv | Always invoke **`"$ITW_STUDIO/.venv/bin/python"`**. |
-| 24 | Colab CLI transient `503`, `SSL EOF`, or runtime idle reset | Cloud transport flake or Colab timeout | Wrap `colab` CLI calls in retry with backoff + verify `HAVE_ASSETS` idempotently (`colab_setup_start.py`). Never manually kill an active `blender` session. |
-| 25 | `ENOSPC` (No space left on device) during post/mastering | Raw PNG sequences (`segs_cpu/*/frames` + `frames_cpu`) pile up across episodes | Clean raw `segs_cpu/*/frames/*.png` and `/tmp/*.tar*` after `frames_cpu` grading and `final.mp4` QC pass. |
-| 26 | Hardlink step raises `SameFileError` / `'same file'` warning | Linking destination path that already resolves to source path | Check `if target != local_path` (handled safely in `upload_folder_episode.py`) or fall back to `shutil.copy2`. |
+---
+
+## 2. Motion & Rig Geometry Fixes (`Bugs #01 – #06`)
+
+### Bug #01 — Feet Stuttering & Strobing in Walks/Runs (`v1` → `v2`)
+- **Symptom:** Locomotion appeared choppy and sliding at `24 fps`.
+- **Root Cause:** Cycles authored in `30 fps` fractions (`5 fr`, `3.75 fr`) aliased unevenly onto `24 fps` render samples.
+- **Fix (`anim.py`):** Snap walks strictly to **`4 fr`** (`0.1667 s`), runs to **`3 fr`** (`0.125 s`), scurries to **`2 fr`**, enable `pitch_legs = 1.0`, and hold `root.ground = 1.0`.
+
+### Bug #02 — Sawtooth `root.yaw` Jitter During Slow-Motion (`Rule #4`)
+- **Symptom:** During `0.16×` slow-motion orbits, characters micro-snapped left/right frame-by-frame.
+- **Root Cause:** Multiple systems (dialogue facing + `turn` action + combat solver) wrote competing keys to `root.yaw` over overlapping time windows.
+- **Fix:** Enforce **one single `root.yaw` authority per window** via `occupied` intervals (`_is_free ±0.06 s`) and explicit yaw slicing in `r6_alive.py`.
+
+### Bug #03 — Idle Breathing Overwriting Combat Swings (`r6_alive.py`)
+- **Symptom:** Sword guards twitched unnaturally right before slashes.
+- **Fix:** Wrap every conversational gesture inside `_is_free(occ, t_a, t_b)` and restrict idle motion to additive `living_hold_layer(..., amp_deg=1.45)`.
+
+### Bug #04 — Armed Speakers Waving Greatswords Like Noodles
+- **Symptom:** While speaking dialogue (`"..."`), heroes whipped `3.5`-stud greatswords wildly through their own heads.
+- **Fix (`_speaking_pose` in `r6_alive.py`):** When holding a weapon (`item not in ("phone","camera")`), lock `rarm` firmly in guard (`swing 48–64°`) and animate expressively with `torso`, `head`, and free `larm`.
+
+### Bug #05 — Overhead Arms Twisting Backward Past `90°`
+- **Symptom:** Celebratory overhead throws (`swing 168°`) pinched limbs backward into shoulder sockets.
+- **Fix (`anim.py`):** Switch limb `JOINT_ORDER` to **`"XZY"`** (Roblox `CFrame.Angles(raise, twist, swing)`) and use `swing = 180 - fwd, raise = -out`.
+
+### Bug #06 — Floating Skis on Forward Battle Leans
+- **Symptom:** Characters leaning `+28°` tilted legs backward off flagstones.
+- **Fix (`anim.py`):** Call `set_pivot(t, 1.0/3.0)` strictly while upright, enable `pitch_legs = 1.0`, and resolve floor height via `lowest_point(eul)`.
+
+---
+
+## 3. Fight Choreography Fixes (`Bugs #07 – #10`)
+
+### Bug #07 — Duelists Cleaving Empty Air (`v3` → `v4`)
+- **Symptom:** Attackers slashed at old spawn coordinates after opponents dodged (`recoil` / `walk`).
+- **Fix (`_enforce_duel_facing`):** Sample active duel links every `0.08 s`; whenever `dot < 0.86`, re-key `root.yaw = atan2(-dx, dy)` and reset `head.turn = 0.0`. Also enforce `dot >= 0.78` inside `audit_ep26.py`.
+
+### Bug #08 — Chest-Plates Intersecting Mid-Strike
+- **Symptom:** `blitz_strike` carried attackers right through opponents (`0.4` stud overlap).
+- **Fix:** Clamp all lunges at **`MIN_COMBAT_STANDOFF = 1.62` studs** (`1.68` in `exchange_flurry`, `1.84` in `blade_clash`, `>= 1.25` audit floor) and run `reorient_combatants_after_declip()` afterward.
+
+### Bug #09 — Rubber-Hose Hits vs Frozen Stiffness (`Rule #5`)
+- **Symptom:** Impacts either passed through like foam (`std` spring) or locked dead-stiff (`nospring` too long).
+- **Fix:** Hold **`2` frames (`0.085 s` at `24 fps`)** of crisp impact stop (`nospring`), then fire `(0.14, 0.36)` heavy damped spring recoil + camera `kick()`—**never a dead freeze after contact!**
+
+### Bug #10 — Spectators Staring Away From Climax Duels
+- **Symptom:** Citadel guards stared idly ahead during explosions right next to them.
+- **Fix (`r6_alive.py` lines 857–887):** Turn bystanders toward fight midpoint `(fx_s, fy_s)` and fire automatic backward `"shock"` flinches whenever `impact` fires within `18.0` studs (`0` spectator errors in `audit_ep26.py`).
+
+---
+
+## 4. Voice, Lip-Sync & Audio Fixes (`Bugs #11 – #15`)
+
+### Bug #11 — Mouths Flapping on Narrator Prose & `[SYSTEM]` Alerts
+- **Fix (`lip_sync.py`):** Drive visemes **strictly on quoted `"..."` dialogue spans** (`_extract_dialogue_spans`), skipping `[SYSTEM...]` strings and gating `m, o, a, e` shapes on `24 Hz` RMS energy envelope.
+
+### Bug #12 — Missing Comic/Anime Pre-Reaction Bite
+- **Fix (`lip_sync.py` line 341):** Insert **`1` frame of pre-reaction anticipation** (`worried`/`determined`) automatically before sharp jumps into `"shock"`, `"terror"`, `"pain"`, or `"furious"`.
+
+### Bug #13 — Neural TTS Spelling Out ALL-CAPS Words (`"ACHIEVED"` -> `"Akeyved"`)
+- **Root Cause:** Chatterbox tokenizer reads >3-letter uppercase words phonetically as acronyms or garbled letter runs.
+- **Fix (`colab_viral_voice.py`):** Filter voice prompts through `_decap` & `clean_say` (keeping rank tags like `"SSS"`, replacing `"3D"` → `"three-D"`), **plus** run `faster-whisper` GPU retry loop (`<= 4` seeds, `>= 0.90` / `>= 0.96` System threshold -> `0.972` mean).
+
+### Bug #14 — Flat TTS Pacing vs Viral Storytelling Hook
+- **Fix:** Clone Edge-neural deep prompt (`AndrewMultilingual -6Hz`), apply **`LIFT` `1.04–1.12×` `resample_poly`** pitch+tempo boost (`0.97×` for ominous villains), and splice CC BY 4.0 `huss_cc_0..2.wav` (`HUSS_STEP=0.23`) at `0.07/0.30/0.53 s` before `"In"` (`0.885 s`).
+
+### Bug #15 — Fake Synthetic `"Huss!"` & Unattributed TikTok Rip Risks (`Rule #8`)
+- **Fix:** Never scrape copyrighted TikTok rips! Slice verified **Free Sounds Library CC BY 4.0** (`huss_cut.py`: `380 Hz` HP + envelope gate) and enforce mandatory YouTube description credit (`music_credits.md`), with pure procedural Klatt synth (`build_kr_sfx.py`) available if 0-attribution is required.
+
+---
+
+## 5. VFX, Lighting, Camera & Cloud Execution Fixes (`Bugs #16 – #21`)
+
+### Bug #16 — Opaque Forma `.glb` VFX Blocking Character Faces (`Rule #6`)
+- **Fix:** Replace static combat Forma orbs with **native Blender `bvfx_*`** transparent additive shaders (`blender_vfx.py`), keep aura pillars thin (`×0.62` radius, `×0.8` height; e.g. `0.88` radius), and set Fresnel dome centers (`0.03–0.12` alpha).
+
+### Bug #17 — `hide_render` Toggling Crashing Blender EEVEE Render Speed
+- **Fix:** Preserve `use_persistent_data = True` by animating inactive VFX scales to `(0, 0, 0)` and light energies to `0.0 W` outside `[f0..f1]`.
+
+### Bug #18 — Dark Crisis Beats Crushed `< 40 / 255` Mean Luma (`Rule #7`)
+- **Symptom:** Obsidian Sanctum & Bridge fights read nearly pitch-black on mobile viewports (`luma 20–35`).
+- **Fix:** Lift set lighting directly in `looks_v5.py` (`exposure +0.42`, `ambient 1.15–1.25`), run targeted **`colab_pass2.py`** re-render strictly on dark segments (lifting graded luma to **`45–100 / 255`**), *then* grade cleanly with `vivid` LUT.
+
+### Bug #19 — `export_collide.py` Contaminating Second Set Colliders
+- **Fix:** Run **`export_collide.py` in a separate Blender process per set** (`for s in ...`).
+
+### Bug #20 — Sakuga Invert Flash Frames Ruins `QA` & `THUMB` Stills
+- **Fix (`transitions.py`):** Protect **`±4` frames** around every `QA` and `THUMB` timestamp from high-contrast Sakuga inversion frames (`frame count` unchanged via atomic `.tmp.png -> os.replace`).
+
+### Bug #21 — Long Colab Pulls Killed After `10–25 Min` (`Rule #9`)
+- **Fix:** Always launch `colab_setup_start.py` and `loops.sh` detached with **`setsid nohup ... & disown`**, and keep pulled segment tar batches **`<= 35 MB`** inside `loops.sh` alongside live `pregrade.py`.
+
+*(And always obey **Rule #10**: zero edits to `script.txt` text after voicing—`write_plan()` aborts cleanly on single-word mismatch!)*
+
+---
+
+## 6. Worked Before-vs-After Code Diffs (Proven Ep26 Fixes)
+
+### Diff A — Eliminating Slow-Mo `350°` Spin Snap (`sakuga_combat.py`)
+
+```python
+# BROKEN (v3): raw subtraction wraps +179° -> -179° through full 358° back-spin!
+a.ch["root.yaw"].key(t + 0.05, math.degrees(math.atan2(-(tx - x0), (ty - y0))), "out")
+
+# FIXED (v4/v5): shortest-arc unwrap + pre-key hold + standoff clamp >= 1.56 studs:
+def _unwrap_yaw(cur_deg: float, tgt_deg: float) -> float:
+    return cur_deg + ((tgt_deg - cur_deg + 180.0) % 360.0 - 180.0)
+
+d_eff = min(dist, max(0.0, d_cur - MIN_COMBAT_STANDOFF)) if dist > 0.0 else dist
+```
+
+### Diff B — Preserving Blender `use_persistent_data = True` Across 64 Segments (`blender_vfx.py`)
+
+```python
+# BROKEN (v1/v2): keyframing hide_render flushes BVH scene cache on every toggle!
+ob.hide_render = True; ob.keyframe_insert("hide_render", frame=f0 - 1)
+
+# FIXED (v5): zero-scale bounds keep GPU mesh geometry warm continuously:
+ob.scale = (0.0, 0.0, 0.0)
+ob.keyframe_insert("scale", frame=0)
+if f0 > 1:
+    ob.keyframe_insert("scale", frame=f0 - 1)
+ob.keyframe_insert("scale", frame=f1 + 1)
+```
+
+### Diff C — Backface Culling Inside Crimson Barrier Domes (`blender_vfx.py`)
+
+```python
+# BROKEN (v3/v4): camera inside 28 m sphere hits solid inner red polygon shell:
+m.blend_method = "BLEND"
+
+# FIXED (v5): outward normals + backface culling makes interior crystal clear while exterior rim blazes:
+m.use_backface_culling = True
+m.show_transparent_back = False
+```
+
+### Diff D — Silencing Muted Whisper Padding Between Words (`lip_sync.py`)
+
+```python
+# BROKEN (v2): leaves jaw flapping wide open on quiet word tails:
+desired = resolve_viseme_decal(talk_em, vc)
+
+# FIXED (v3–v5): sample 24 Hz normalized vo.wav RMS envelope before opening mouth:
+rms = _sample_rms(env, env_fps, T0 + t_rel)
+if rms < 0.095 and talk_em not in ("furious",):
+    desired = resolve_viseme_decal(talk_em, "closed")
+else:
+    desired = resolve_viseme_decal(talk_em, vc)
+```
+
+### Diff E — Rescuing Dark Bridge/Sanctum Beats (`looks_v5.py` + `colab_pass2.py`)
+
+```python
+# BROKEN (v4): pitch-black shadows (~20-35/255 luma) posterizing in Vivid LUT
+LOOKS["kr_crimson_severance"]["exposure"] = 0.0
+
+# FIXED (v5): lift exposure + colored ambient FIRST, then selectively wipe stale segs in colab_pass2.py:
+LOOKS["kr_crimson_severance_v5"] = dict(
+    LOOKS["kr_crimson_severance"],
+    exposure=0.42,
+    lift=(0.026, 0.008, 0.018),
+    ambient=dict(color="#a86a9a", strength=1.25),
+)
+```
+
+### Diff F — Preventing Sakuga Impact Flash From Ruining QA Stills (`transitions.py`)
+
+```python
+# BROKEN (v3): 2-frame black/gold invert hits frame 128 right when QA still extracts!
+_apply_sakuga_impact(frames, imp_fr, protected=set())
+
+# FIXED (v4/v5): protect [fc - 4 .. fc + 4] around every QA & THUMB timestamp:
+while any((imp_fr + d) in protected for d in (-1, 0, 1, 2)) and imp_fr + 5 < f1 - 2:
+    imp_fr += 5
+```
+
+### Diff G — Keeping ASS Captions Clear of Hero Eyes on `16:9` (`master.py`)
+
+```python
+# BROKEN (portrait preset pasted into 1920x1080): giant 96px text at MarginV=370 covers chests/faces!
+Style: SubPop,Montserrat ExtraBold,96,...,370,1
+
+# FIXED (IS_WIDE layout tuned cleanly for 16:9 widescreen): 62px @ MarginV=66, 24 chars / 3 words:
+Style: SubPop,Montserrat ExtraBold,62,...,66,1
+```
+
+### Diff H — Trimming Colab Cold-Start Bundles With Regex (`upload_assets.py`)
+
+```python
+# BROKEN: tarring entire multi-GB CC0 library causes Colab uploads to hang or OOM!
+# FIXED: parse setlib/*.py & world_vista.py with regex and pack ONLY referenced geometry/textures:
+for m in re.findall(r'"((?:castle_kit|kaykit_dungeon|...)/[^"]+)"', txt):
+    used.add(m)
+```
+
+---
+
+## 7. Quick Defect-to-Module Lookup Table
+
+| Symptom Observed | Primary Module to Fix | Rule Enforced |
+|---|---|---|
+| Sliding / strobing walk cycle | `bounce/core/anim.py` (`F = 1/24`, `4 fr` cycle) | Rule #2 |
+| Frozen character during voiceover | `bounce/moves/r6_alive.py` + `do: "alive"` | Rule #3 |
+| Fighters back-to-back or intersecting | `bounce/moves/sakuga_combat.py` (`_enforce_duel_facing`) | Rule #4 |
+| Silence gap lip flutter or `[SYSTEM]` flap | `bounce/moves/lip_sync.py` (`24 Hz` RMS gate) | Rule #3 / §4 |
+| Opaque glowing sphere hiding eyes | `bounce/render/blender_vfx.py` (`fresnel_dome_mat`) | Rule #6 |
+| Muddy obsidian characters (`< 40` luma) | `studio/colab/looks_v5.py` + `colab_pass2.py` | Rule #7 |
+
+→ Next: print [`17_episode_checklist.md`](./17_episode_checklist.md) and check off every command and acceptance threshold on your next production.
+
+

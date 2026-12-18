@@ -1,6 +1,6 @@
 # In This World Skill
 
-**The complete AI Agent Skill (`SKILL.md` + 19 stage manuals) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing long-form, 16:9 *"In This World..."* narrated action-fantasy animated stories.**
+**The complete AI Agent Skill (`SKILL.md` + 22 stage manuals) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing long-form, 16:9 *"In This World..."* narrated action-fantasy animated stories.**
 
 Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)** production benchmark: `1920x1080`, `24 fps`, `467.25 s`, `11,214` frames, `-14.0 LUFS`, `0` black frames, and `0` blocking/motion/lip-sync/combat audit errors — engineered so any human creator or AI coding agent can reproduce the exact same result using **either \$0 local/free tools or paid APIs/GPUs**.
 
@@ -33,6 +33,8 @@ Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)** product
 | ![Ep26 Contact Sheet](assets/guidelines/ep26_contact_sheet.jpg) | ![Fight Facing Guideline](assets/guidelines/ep26_v4_fight_facing_guideline.jpg) | ![Readability Lift](assets/guidelines/ep26_v5_readability_lift.jpg) |
 | **Cinematography & Slow-Mo** | **18×6 Expressive Faces & Lip Sync** | **Native Blender Skill VFX** |
 | ![Cinematography Guideline](assets/guidelines/ep26_v4_cinematography_guideline.jpg) | ![Faces & Lip Sync Sheet](assets/guidelines/ep26_v3_faces_lipsync_sheet.jpg) | ![Blender VFX Guideline](assets/guidelines/ep26_vfx_blender_guideline.jpg) |
+| **KR Novel 18-Cast Turnaround** | **Magic & Weapons Arsenal** | **Unified VFX Library** |
+| ![KR Novel 18-Cast Sheet](assets/guidelines/forma_kr_novel_sheet.jpg) | ![Magic Arsenal Sheet](assets/guidelines/forma_magic_arsenal_sheet.jpg) | ![VFX Library Sheet](assets/guidelines/forma_vfx_library_sheet.jpg) |
 
 ---
 
@@ -115,6 +117,9 @@ Follow the 8-command workflow in [`references/00_quickstart.md`](references/00_q
 | [`references/16_lessons_learned.md`](references/16_lessons_learned.md) | v1→v5 iteration history & 26 concrete bug-to-fix troubleshooting entries |
 | [`references/17_episode_checklist.md`](references/17_episode_checklist.md) | Printable gate-by-gate checklist from setup to delivery |
 | [`references/18_licensing.md`](references/18_licensing.md) | Software/media licenses & copy-paste YouTube attribution blocks |
+| [`references/19_r6_rig_and_bounce_physics_bible.md`](references/19_r6_rig_and_bounce_physics_bible.md) | R6 hierarchy, joint math, squash-and-stretch, secondary spring & physics bible |
+| [`references/20_external_references_repos_and_assets.md`](references/20_external_references_repos_and_assets.md) | Catalog of external GitHub repos, CC0 audio sources, fonts, and skills used |
+| [`references/21_visual_guidelines_atlas.md`](references/21_visual_guidelines_atlas.md) | Annotated atlas of all 20 visual guideline and lookdev sheets in assets/guidelines/ |
 | [`studio/`](studio/) | Clean v5 engine overlay (`town-story-engine`), shared modules, Ep26 example, Colab/RunPod scripts |
 | [`scripts/`](scripts/) | [`setup_studio.sh`](scripts/setup_studio.sh) & [`check_env.py`](scripts/check_env.py) |
 | [`templates/`](templates/) | Starter `build_epNNN.py`, `ep_config.py`, and `script_template.md` |

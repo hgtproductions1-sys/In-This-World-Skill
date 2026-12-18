@@ -200,3 +200,7 @@ Open the contact sheet, thumbnail and every QA still; scrub the fights and slow-
 | `references/16_lessons_learned.md` | Every error we hit and its fix |
 | `references/17_episode_checklist.md` | Printable per-episode checklist |
 | `references/18_licensing.md` | Licenses and attribution |
+| `references/19_r6_rig_and_bounce_physics_bible.md` | Complete R6 rig offsets, XZY Euler inverse kinematics & Bounce spring bible |
+| `references/20_external_references_repos_and_assets.md` | Upstream repos, AI voice/ASR models, CC0 kits, OpenGameArt tracks & inventory |
+| `references/21_visual_guidelines_atlas.md` | All 20 guideline boards & Ep26 v5 QA proof renders side-by-side |
+
