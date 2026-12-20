@@ -1,0 +1,9 @@
+{
+  "use": "Kyoto Crimson Exorcist Academy Courtyard, Talisman Seal Vault, Dawn Cliffhanger",
+  "look": "jjk_kyoto_rain",
+  "surface": "concrete",
+  "ambience": ["amb_kr_storm_rain", 20],
+  "stage": [-16.0, -11.0, 16.0, 9.0],
+  "lanes": [[-30.0, 11.5, 30.0, 11.5], [-28.0, -11.5, 28.0, -11.5]],
+  "spots": [[-12.0, -5.5, -35], [12.0, -5.5, 35], [-13.5, 2.5, -60], [13.5, 2.5, 60], [-8.0, -10.5, 0], [8.0, -10.5, 0]]
+}
