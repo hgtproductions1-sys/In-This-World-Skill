@@ -1,0 +1,14 @@
+{
+  "segments": 61,
+  "total_frames": 9804,
+  "initial_twitches": 350,
+  "total_twitches": 0,
+  "breakdown": {
+    "root_spike": 0,
+    "yaw_sawtooth": 0,
+    "joint_snapback": 0,
+    "joint_1fr_pop": 0,
+    "face_flicker": 0,
+    "cam_kick": 0
+  }
+}

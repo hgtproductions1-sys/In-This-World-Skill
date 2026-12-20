@@ -1,0 +1,86 @@
+{
+  "episode": "028",
+  "clip": "/home/antigravity/hgtproductions1-sys/faceless-video-studio/town-story-engine/bounce/clips/ep28_cursed_vessel",
+  "archetype": "kr_longform_sakuga",
+  "baked_segments": 61,
+  "duration_s": 408.49,
+  "summary": {
+    "pass": 12,
+    "warn": 0,
+    "fail": 0
+  },
+  "gates": [
+    {
+      "gate": "01_cold_open_hook",
+      "status": "PASS",
+      "detail": "first_word_s=0.000s (max 0.95s), b0_max_move=1.04st, b0_early_vfx=8",
+      "fix": "Trim leading VO silence to <=0.12s (or place huss_cc_0..2 before 'In') and trigger Beat 0 action/VFX at w0."
+    },
+    {
+      "gate": "02_pacing_and_twist_pause",
+      "status": "PASS",
+      "detail": "WPM=183.9 (target 175.0), max_back_half_gap=0.92s, dur=408.49s",
+      "fix": "Adjust resample lift / speech rate and insert 0.65-1.15s pause before the twist cue."
+    },
+    {
+      "gate": "03_cut_density_and_shot_length",
+      "status": "PASS",
+      "detail": "cuts=191 (28.1/min vs floor 10.7/min), long_static_shots=0",
+      "fix": "Add reaction punch-ins / OTS shots so every beat has >= 2 shots or continuous dolly/orbit motion."
+    },
+    {
+      "gate": "04_zero_statue_windows",
+      "status": "PASS",
+      "detail": "active_windows=644/647 (99.5%), still_samples=['B20[2.3s]', 'B22[2.3s]', 'B57[2.9s]']",
+      "fix": "Ensure r6_alive living_hold_layer + speaking gestures cover all beats."
+    },
+    {
+      "gate": "05_combat_facing_and_standoff",
+      "status": "PASS",
+      "detail": "combat_beats=8, facing_errs=0 [], standoff_errs=0 [], spec_errs=0",
+      "fix": "Run r6_alive._enforce_duel_facing and clamp MIN_COMBAT_STANDOFF = 1.62 in sakuga_combat.py."
+    },
+    {
+      "gate": "06_camera_framing_and_obstruction",
+      "status": "PASS",
+      "detail": "source=shotcheck.json, hard_obstruction_errs=0 []",
+      "fix": "Run shot_tuner.py to emit shot_fix_vN.json, rebuild episode, and verify with shotcheck_all.py."
+    },
+    {
+      "gate": "07_dialogue_lipsync_and_faces",
+      "status": "PASS",
+      "detail": "voiced_dialogue_beats=12, lip_errors=0 []",
+      "fix": "Apply lip_sync.py RMS-gated talk visemes strictly on quoted dialogue spans (never [SYSTEM])."
+    },
+    {
+      "gate": "08_vfx_readability",
+      "status": "PASS",
+      "detail": "total_vfx=110, oversized_face_occluders=0 []",
+      "fix": "Clamp aura pillar radius <= 1.6-2.0 and use hollow fresnel_dome_mat (use_backface_culling=True)."
+    },
+    {
+      "gate": "09_mobile_luma_floor",
+      "status": "PASS",
+      "detail": "min_luma=21.9, median_luma=61.5, floor=40.0, true_black=0, crushed=0, below_floor=[(29, 36.2), (38, 35.7), (39, 36.7), (41, 35.4), (44, 32.8)]",
+      "fix": "Lift set look exposure/ambient (looks_v5.py / sets.py) and re-render dark segments via colab_pass2.py."
+    },
+    {
+      "gate": "10_sfx_density_and_music_dynamics",
+      "status": "PASS",
+      "detail": "sfx_events=234 (5.7/10s vs target 6.5/10s), music_configured=True",
+      "fix": "Add transition/impact/UI SFX cues to EXTRA_SFX and configure music phases + silence_drop in ep_config.py."
+    },
+    {
+      "gate": "11_captions_safe_zone",
+      "status": "PASS",
+      "detail": "overlays.ass lines=482, MarginV=66 (min 50), style=classic",
+      "fix": "Run master.py build_ass() with safe MarginV (>=66 wide / >=370 portrait)."
+    },
+    {
+      "gate": "12_broadcast_master_qc",
+      "status": "PASS",
+      "detail": "1920x1080 @ 24/1, dur=408.485s, -14.0 LUFS / -1.7 dBFS, black_frames=0, all_gates_passed=True",
+      "fix": "Re-run master.py two-pass loudnorm and check frames for black drops."
+    }
+  ]
+}

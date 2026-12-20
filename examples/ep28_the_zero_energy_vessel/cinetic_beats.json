@@ -1,0 +1,89 @@
+[
+  {
+    "beat": 0,
+    "kind": "black_flash_spill",
+    "anchor": "w2"
+  },
+  {
+    "beat": 1,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 2,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 5,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 14,
+    "kind": "black_flash_spill",
+    "anchor": "w6"
+  },
+  {
+    "beat": 18,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 21,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 23,
+    "kind": "black_flash_spill",
+    "anchor": "w7"
+  },
+  {
+    "beat": 29,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 32,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 34,
+    "kind": "carried_cut"
+  },
+  {
+    "beat": 36,
+    "kind": "dimensional_seam_cleave",
+    "anchor": "w7"
+  },
+  {
+    "beat": 41,
+    "kind": "black_flash_spill",
+    "anchor": "w8"
+  },
+  {
+    "beat": 52,
+    "kind": "advancing_matte_domain",
+    "dir": "expand"
+  },
+  {
+    "beat": 54,
+    "kind": "dimensional_seam_cleave",
+    "anchor": "w3"
+  },
+  {
+    "beat": 58,
+    "kind": "black_flash_spill",
+    "anchor": "w10"
+  },
+  {
+    "beat": 59,
+    "kind": "advancing_matte_domain",
+    "dir": "collapse"
+  },
+  {
+    "beat": 59,
+    "kind": "crimson_dawn_dissolve",
+    "end": true
+  },
+  {
+    "beat": 60,
+    "kind": "black_flash_spill",
+    "anchor": "w36"
+  }
+]

@@ -1057,8 +1057,8 @@ def build_vfx(data: dict) -> None:
 
             # Pitch-black inner spatial distortion sphere
             m_core = glow_mat(f"bf_core_{idx_e}", "#09090d", strength=0.05, alpha=0.98)
-            m_rim = fresnel_dome_mat(f"bf_rim_{col_rim}", col_rim, "#ffffff", strength=8.5, center_alpha=0.05, rim_alpha=0.96)
-            m_bolt = glow_mat(f"bf_bolt_{col_rim}", col_rim, strength=8.8, alpha=0.98)
+            m_rim = fresnel_dome_mat(f"bf_rim_{col_rim}", col_rim, "#ffffff", strength=4.2, center_alpha=0.05, rim_alpha=0.78)
+            m_bolt = glow_mat(f"bf_bolt_{col_rim}", col_rim, strength=4.6, alpha=0.98)
             m_blk = glow_mat(f"bf_blk_{idx_e}", "#0b0910", strength=0.1, alpha=0.96)
 
             core_me = bpy.data.meshes.new(f"bf_corem_{idx_e}")
@@ -1122,16 +1122,16 @@ def build_vfx(data: dict) -> None:
         elif kind == "bvfx_cursed_aura":
             actor_nm = e.get("actor")
             pos_def = tuple(float(v) for v in (list(e.get("pos", [0.0, 0.0, 0.0])) + [0.0])[:3])
-            h_m = float(e.get("height", 5.2))
+            h_m = min(3.5, float(e.get("height", 3.5)))
             r_m = min(1.25, float(e.get("radius", 1.15)))
             col_main = str(e.get("color", "#38bdf8"))
             col_sub = str(e.get("sub_color", "#6366f1"))
 
             root = _link_ob(f"bvfx_ca_{idx_e}", None)
             _key_zero_bounds(root, f0, f1)
-            m_shell = fresnel_dome_mat(f"ca_sh_{col_main}", col_main, col_sub, strength=4.8, center_alpha=0.02, rim_alpha=0.72)
-            m_hx = plasma_mat(f"ca_hx_{col_main}", col_main, col_sub, strength=5.4, alpha=0.70, noise_scale=4.8)
-            m_rng = glow_mat(f"ca_rg_{col_main}", col_main, strength=4.2, alpha=0.80)
+            m_shell = fresnel_dome_mat(f"ca_sh_{col_main}", col_main, col_sub, strength=2.2, center_alpha=0.0, rim_alpha=0.38)
+            m_hx = plasma_mat(f"ca_hx_{col_main}", col_main, col_sub, strength=2.8, alpha=0.42, noise_scale=4.8)
+            m_rng = glow_mat(f"ca_rg_{col_main}", col_main, strength=2.8, alpha=0.75)
 
             _link_ob(f"ca_sh_{idx_e}", _cyl_mesh(f"ca_shm_{idx_e}", r_m, r_m * 0.72, h_m, m_shell, segs=24, axis="Z"), root)
             helices = []
@@ -1163,6 +1163,7 @@ def build_vfx(data: dict) -> None:
         elif kind == "bvfx_domain_barrier":
             cx, cy, cz = [float(v) for v in (list(e.get("pos", [0.0, -3.0, 0.0])) + [0.0])[:3]]
             rad = float(e.get("radius", 30.0))
+            hem_rad = max(rad, 48.0)
             col_rim = str(e.get("color", "#dc2626"))
             col_vein = str(e.get("vein_color", "#6d28d9"))
 
@@ -1170,11 +1171,11 @@ def build_vfx(data: dict) -> None:
             root.location = (cx, cy, cz)
             _key_zero_bounds(root, f0, f1)
 
-            m_dome = fresnel_dome_mat(f"dom_sh_{col_rim}", col_rim, col_vein, strength=5.6, center_alpha=0.03, rim_alpha=0.84)
-            m_ring = glow_mat(f"dom_rg_{col_rim}", col_rim, strength=5.2, alpha=0.88)
-            m_ring2 = glow_mat(f"dom_rg2_{col_vein}", col_vein, strength=4.6, alpha=0.80)
+            m_dome = fresnel_dome_mat(f"dom_sh_{col_rim}", col_rim, col_vein, strength=2.0, center_alpha=0.0, rim_alpha=0.35)
+            m_ring = glow_mat(f"dom_rg_{col_rim}", col_rim, strength=2.8, alpha=0.88)
+            m_ring2 = glow_mat(f"dom_rg2_{col_vein}", col_vein, strength=2.4, alpha=0.80)
 
-            _link_ob(f"dom_hem_{idx_e}", _hemisphere_mesh(f"dom_hmm_{idx_e}", rad, m_dome, u_segs=36, v_segs=16), root)
+            _link_ob(f"dom_hem_{idx_e}", _hemisphere_mesh(f"dom_hmm_{idx_e}", hem_rad, m_dome, u_segs=36, v_segs=16), root)
             r1 = _link_ob(f"dom_r1_{idx_e}", _ring_disc_mesh(f"dom_r1m_{idx_e}", 10.6, 11.3, 0.09, m_ring, 48), root)
             r1.location = (0.0, 0.0, 0.14)
             r2 = _link_ob(f"dom_r2_{idx_e}", _ring_disc_mesh(f"dom_r2m_{idx_e}", 15.6, 16.5, 0.10, m_ring2, 48), root)
@@ -1183,8 +1184,7 @@ def build_vfx(data: dict) -> None:
             for f in range(f0, f1 + 1):
                 u = _u_act(frames, f, t0, dur, fps)
                 u_lin = (f - f0) / span
-                env = min(1.0, u / 0.18) * (1.0 if u_lin < 0.90 else max(0.05, 1.0 - (u_lin - 0.90) / 0.10))
-                sc = max(0.05, env)
+                sc = (0.82 + 0.18 * min(1.0, u / 0.08)) * (1.0 if u_lin < 0.92 else max(0.2, 1.0 - (u_lin - 0.92) / 0.08))
                 root.scale = (sc, sc, sc)
                 root.keyframe_insert("scale", frame=f)
                 r1.rotation_euler = (0.0, 0.0, math.radians(u * 120.0))

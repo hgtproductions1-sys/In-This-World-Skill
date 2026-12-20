@@ -1,0 +1,13 @@
+{
+  "file": "/home/antigravity/hgtproductions1-sys/faceless-video-studio/townvid/episodes/028/final.mp4",
+  "size_mb": 695.95,
+  "res": "1920x1080",
+  "fps": "24/1",
+  "duration_s": 408.485,
+  "frames_probed": 9803,
+  "cadence_errs": 0,
+  "cadence_samples": [],
+  "black_intervals": 0,
+  "audio_sr": "48000",
+  "audio_ch": 2
+}
