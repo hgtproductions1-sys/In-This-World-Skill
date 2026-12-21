@@ -93,10 +93,10 @@ def _atomic_write_png(path: Path, img_bgr: np.ndarray) -> None:
     os.replace(str(tmp), str(path))
 
 
-def _load_protected_frames(clip_dir: Path, fps: int) -> set[int]:
+def _load_protected_frames(clip_dir: Path, fps: int, ep: str | None = None) -> set[int]:
     """Return 0-based frame indices within +/-4 frames of QA / THUMB stills."""
     protected: set[int] = set()
-    ep_cfg_path = STUDIO / "townvid" / "episodes" / "026" / "ep_config.py"
+    ep_cfg_path = STUDIO / "townvid" / "episodes" / (ep or "026") / "ep_config.py"
     timings_path = Path(clip_dir) / "timings.json"
     if not ep_cfg_path.exists() or not timings_path.exists():
         return protected
@@ -606,3 +606,122 @@ def apply_cinema_letterbox(frames_dir: str | Path, box_aspect: float = 1.0) -> i
         touched += 1
     return touched
 
+
+def _apply_flash_cut(
+    frames: list[Path], cut_idx: int, tint_bgr: tuple[int, int, int] = (235, 252, 255), half: int = 2
+) -> set[int]:
+    """Golden/white portal flash transition calibrated from goopie.yt rea-video findings (2.8% of cuts)."""
+    touched: set[int] = set()
+    tint = np.array(tint_bgr, dtype=np.float32)
+    i0 = max(0, cut_idx - half)
+    i1 = min(len(frames), cut_idx + half)
+    for idx in range(i0, i1):
+        im = cv2.imread(str(frames[idx]), cv2.IMREAD_COLOR)
+        if im is None:
+            continue
+        dist = abs((idx + 0.5) - cut_idx) / max(1.0, float(half))
+        alpha = max(0.0, min(0.92, (1.0 - dist) ** 1.2 * 0.92))
+        out = np.clip(im.astype(np.float32) * (1.0 - alpha) + tint * alpha, 0.0, 255.0).astype(np.uint8)
+        _atomic_write_png(frames[idx], out)
+        touched.add(idx)
+    return touched
+
+
+def _apply_blur_cut(frames: list[Path], cut_idx: int, half: int = 3) -> set[int]:
+    """Fast Gaussian defocus transition calibrated from goopie.yt & itskikoblox rea-video findings."""
+    touched: set[int] = set()
+    i0 = max(0, cut_idx - half)
+    i1 = min(len(frames), cut_idx + half)
+    for idx in range(i0, i1):
+        im = cv2.imread(str(frames[idx]), cv2.IMREAD_COLOR)
+        if im is None:
+            continue
+        dist = abs((idx + 0.5) - cut_idx) / max(1.0, float(half))
+        k = int(round((1.0 - dist) * 28.0)) | 1
+        if k >= 3:
+            out = cv2.GaussianBlur(im, (k, k), 0)
+            _atomic_write_png(frames[idx], out)
+            touched.add(idx)
+    return touched
+
+
+def _apply_red_peril_tint(frames: list[Path], f0: int, f1: int, strength: float = 0.42) -> set[int]:
+    """Brief red shock-reaction wash calibrated from tiktokstory421 shot #30 ('appeared')."""
+    touched: set[int] = set()
+    red = np.array([28.0, 32.0, 235.0], dtype=np.float32)
+    for idx in range(max(0, f0), min(len(frames), f1)):
+        im = cv2.imread(str(frames[idx]), cv2.IMREAD_COLOR)
+        if im is None:
+            continue
+        out = np.clip(im.astype(np.float32) * (1.0 - strength) + red * strength, 0.0, 255.0).astype(np.uint8)
+        _atomic_write_png(frames[idx], out)
+        touched.add(idx)
+    return touched
+
+
+def apply_archetype_transitions(
+    joined_dir: str | Path,
+    clip_dir: str | Path,
+    fps: int = 30,
+    archetype: str = "bright_blox_simulator",
+    ep: str | None = None,
+    cut_boundaries: list[tuple[int, str]] | None = None,
+) -> list[list]:
+    """Zero-drift archetype-driven transitions (flash, blur, zoom, whip, dissolve, red_peril).
+
+    `cut_boundaries`: optional explicit list of `(frame_idx, kind)` pairs; otherwise uses
+    `plan_story.load(clip_dir)` and applies sparse viral transition punctuation matching
+    rea-video's measured non-cut share (4.6%–25.5%) without touching protected QA frames.
+    """
+    join_p = Path(joined_dir)
+    clip_p = Path(clip_dir)
+    frames = sorted(join_p.glob("*.png"), key=lambda q: int(q.stem) if q.stem.isdigit() else 0)
+    if not frames:
+        return []
+    protected = _load_protected_frames(clip_p, int(fps), ep=ep)
+    touched: set[int] = set()
+    extra_sfx: list[list] = []
+
+    if cut_boundaries is None:
+        tools_dir = str(ENGINE / "bounce" / "tools")
+        if tools_dir not in sys.path:
+            sys.path.insert(0, tools_dir)
+        import plan_story  # noqa: E402
+        os.environ["BOUNCE_FPS"] = str(int(fps))
+        _, segments, frames_of, _ = plan_story.load(str(clip_p))
+        seg_starts = [int(frames_of(t0, t1)[0]) for _, t0, t1, _, _ in segments]
+        cut_boundaries = []
+        # Sparse punctuation pattern tuned per archetype from rea-video 23-ref forensics
+        palette = {
+            "bright_blox_simulator": ["flash", "blur", "zoom", "whip"],
+            "aura_academy_awakening": ["flash", "zoom", "dissolve"],
+            "noir_buddy_mystery": ["blur", "zoom", "flash"],
+            "urban_power_thriller": ["whip", "zoom", "flash"],
+            "poetic_sunset_drama": ["dissolve", "blur"],
+            "isekai_litrpg_builder": ["whip", "flash", "zoom"],
+        }.get(archetype, ["flash", "zoom"])
+        step = 6 if archetype in ("urban_power_thriller", "isekai_litrpg_builder") else 9
+        for k, f_idx in enumerate(seg_starts[1::step]):
+            cut_boundaries.append((f_idx, palette[k % len(palette)]))
+
+    for f_idx, kind in cut_boundaries:
+        if any((f_idx + d) in protected for d in range(-3, 4)):
+            continue
+        if kind == "flash":
+            touched |= _apply_flash_cut(frames, f_idx, half=2)
+            if (SFX_DIR / "whoosh_0.wav").exists():
+                extra_sfx.append([round(max(0.0, f_idx / float(fps) - 0.03), 3), "whoosh_0", 0.40, None])
+        elif kind == "blur":
+            touched |= _apply_blur_cut(frames, f_idx, half=3)
+        elif kind == "whip":
+            touched |= _apply_whip_pan(frames, f_idx, half=3)
+            if (SFX_DIR / "whoosh_1.wav").exists():
+                extra_sfx.append([round(max(0.0, f_idx / float(fps) - 0.04), 3), "whoosh_1", 0.46, None])
+        elif kind == "zoom":
+            touched |= _apply_crash_zoom(frames, f_idx, half=3)
+        elif kind == "dissolve":
+            touched |= _apply_dawn_dissolve(frames, f_idx, half=5)
+        elif kind == "red_peril":
+            touched |= _apply_red_peril_tint(frames, f_idx, f_idx + max(8, int(fps * 0.6)))
+    print(f"[transitions] archetype={archetype} applied={len(cut_boundaries)} touched={len(touched)} fr", flush=True)
+    return extra_sfx

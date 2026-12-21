@@ -53,6 +53,9 @@ CYAN = "&H00FFDF38&"   # Electric Cyan (ASS BGR)
 _COL = {"gold": GOLD, "green": GREEN, "red": RED, "white": WHITE, "cyan": CYAN}
 GOLD_WORDS, GREEN_WORDS, RED_WORDS = set(CFG.GOLD_WORDS), set(CFG.GREEN_WORDS), set(CFG.RED_WORDS)
 HUD_COUNTERS = [(p, lbl, _COL[c], fs) for p, lbl, c, fs in CFG.HUD_COUNTERS]
+TIME_CARDS = list(getattr(CFG, "TIME_CARDS", ()))
+LETTERBOX = getattr(CFG, "LETTERBOX", None)
+POP_ANIM = bool(getattr(CFG, "POP_ANIM", False))
 EXTRA_SFX = list(CFG.EXTRA_SFX)
 
 
@@ -92,8 +95,8 @@ def color_word(raw_tok: str, force_color: str | None = None) -> str:
         elif raw_tok.startswith("-$") or bare in RED_WORDS or raw_tok.upper() in RED_WORDS:
             c = RED
         else:
-            c = "&H0035E1FF&"  # Goopie signature bright yellow
-    elif CAPTION_STYLE == "poetic_glow":
+            c = "&H002AF7E0&"  # rea-video calibrated goopie.yt electric lime-yellow (#e0f72a)
+    elif CAPTION_STYLE in ("poetic_glow", "aura_white_pop"):
         c = WHITE
     else:
         if bare in RED_WORDS or raw_tok.upper() in RED_WORDS:
@@ -111,7 +114,7 @@ def color_word(raw_tok: str, force_color: str | None = None) -> str:
 
 def _format_tok_case(tok: str) -> str:
     t = tok.strip('"')
-    if CAPTION_STYLE in ("goopie_pop", "poetic_glow"):
+    if CAPTION_STYLE in ("goopie_pop", "poetic_glow", "aura_white_pop"):
         bare = re.sub(r"[^A-Za-z0-9']+", "", t)
         if bare == "I" or "$" in t or any(ch.isdigit() for ch in t) or bare.lower() in {n.lower() for n in PROPER_NOUNS}:
             return t
@@ -135,7 +138,7 @@ def build_ass(timings: dict, out_ass: Path) -> tuple[int, int]:
             expanded.append((w, s, e))
 
     chunks: list[tuple[list[str], float, float]] = []
-    if CAPTION_STYLE in ("goopie_pop", "poetic_glow"):
+    if CAPTION_STYLE in ("goopie_pop", "poetic_glow", "aura_white_pop"):
         max_words = 1
         max_chars = 32
     elif CAPTION_STYLE == "kiko_cinema":
@@ -166,19 +169,24 @@ def build_ass(timings: dict, out_ass: Path) -> tuple[int, int]:
 
     if CAPTION_STYLE == "goopie_pop":
         font_name = "Fredoka" if (STUDIO / "town-story-engine" / "assets" / "fonts" / "Fredoka-var.ttf").exists() else "Montserrat ExtraBold"
-        fsz_sub = 64 if IS_WIDE else 104
-        mv_sub = 72 if IS_WIDE else 620
-        ol_sub = 6 if IS_WIDE else 11
-        sub_style = f"Style: SubPop,{font_name},{fsz_sub},&H0035E1FF,&H00FFFFFF,&H00000000,&H96000000,-1,0,0,0,100,100,1.2,0,1,{ol_sub},4,2,60,60,{mv_sub},1"
-    elif CAPTION_STYLE == "kiko_cinema":
-        fsz_sub = 62 if IS_WIDE else 88
-        mv_sub = 66 if IS_WIDE else 540
+        fsz_sub = 68 if IS_WIDE else 122  # rea-video: 6.48% frame height (~124px on 1920)
+        mv_sub = 72 if IS_WIDE else 572   # rea-video: 7/10 goopie.yt locked at 569-575px
+        ol_sub = 6 if IS_WIDE else 10
+        sub_style = f"Style: SubPop,{font_name},{fsz_sub},&H002AF7E0,&H00FFFFFF,&H00080604,&H96000000,-1,0,0,0,100,100,1.0,0,1,{ol_sub},3,2,60,60,{mv_sub},1"
+    elif CAPTION_STYLE == "aura_white_pop":
+        fsz_sub = 60 if IS_WIDE else 98   # rea-video: 5.12% frame height (~98px on 1920)
+        mv_sub = 68 if IS_WIDE else 593   # rea-video: aura_academy / urban_thriller median
         ol_sub = 6 if IS_WIDE else 9
-        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H00FFFFFF,&H0042B9F5,&H00000000,&H96000000,-1,0,0,0,100,100,1.4,0,1,{ol_sub},4,2,60,60,{mv_sub},1"
+        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H00FCFBFA,&H004AD4F5,&H00050505,&H96000000,-1,0,0,0,100,100,1.0,0,1,{ol_sub},3,2,60,60,{mv_sub},1"
+    elif CAPTION_STYLE == "kiko_cinema":
+        fsz_sub = 62 if IS_WIDE else 84   # rea-video: 3.92% height, bold uppercase cinema gold
+        mv_sub = 66 if IS_WIDE else 560
+        ol_sub = 7 if IS_WIDE else 12     # rea-video: 0.080 stroke ratio (2.3x thicker over dark lanterns)
+        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H004AD4F5,&H00FFFFFF,&H000A060E,&HA0000000,-1,0,0,0,100,100,1.4,0,1,{ol_sub},4,2,60,60,{mv_sub},1"
     elif CAPTION_STYLE == "poetic_glow":
-        fsz_sub = 58 if IS_WIDE else 86
-        mv_sub = 66 if IS_WIDE else 600
-        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H00FFFFFF,&H00FFFFFF,&H00A85824,&H60000000,-1,0,0,0,100,100,1.0,0,1,6,2,2,60,60,{mv_sub},1"
+        fsz_sub = 58 if IS_WIDE else 78
+        mv_sub = 66 if IS_WIDE else (585 if LETTERBOX == "1:1" else 294)  # niko 1:1 vs crazy_towns full
+        sub_style = f"Style: SubPop,Montserrat ExtraBold,{fsz_sub},&H00FCFAF4,&H00FFFFFF,&H00BB5123,&H60000000,-1,0,0,0,100,100,1.0,0,1,6,2,2,60,60,{mv_sub},1"
     elif IS_WIDE:
         sub_style = "Style: SubPop,Montserrat ExtraBold,62,&H00FFFFFF,&H0000D4FF,&H00000000,&H96000000,-1,0,0,0,100,100,1.2,0,1,6,3,2,90,90,66,1"
     else:
@@ -236,8 +244,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
         if CAPTION_STYLE == "poetic_glow":
             anim_tag = r"{\blur2\fscx92\fscy92\t(0,110,\fscx100\fscy100)\fad(35,45)}"
-        elif CAPTION_STYLE == "goopie_pop":
-            anim_tag = r"{\fscx76\fscy76\t(0,75,\fscx110\fscy110)\t(75,135,\fscx100\fscy100)}"
+        elif CAPTION_STYLE in ("goopie_pop", "aura_white_pop"):
+            anim_tag = r"{\fscx84\fscy84\t(0,65,\fscx106\fscy106)\t(65,115,\fscx100\fscy100)}" if POP_ANIM else ""
         else:
             anim_tag = (
                 r"{\fscx88\fscy88\t(0,70,\fscx105\fscy105)\t(70,125,\fscx100\fscy100)}"
@@ -265,6 +273,20 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 r"\fscx70\fscy70\t(0,95,\fscx114\fscy114)\t(95,160,\fscx100\fscy100)\fad(0,250)}"
             )
         lines.append(f"Dialogue: 2,{ass_ts(t_hit)},{ass_ts(t_end)},HudStat,,0,0,0,,{tag}{label}")
+
+    for tc in TIME_CARDS:
+        if len(tc) < 2:
+            continue
+        ph, lbl = tc[0], str(tc[1])
+        t_dur = float(tc[2]) if len(tc) >= 3 else 1.6
+        t_hex = str(tc[3]) if len(tc) >= 4 else "&H0051F8F8&"  # #f8f851 bold yellow card (ASS BGR)
+        t_hit = 0.0 if not ph else find_phrase_time(words, times, ph)
+        if t_hit is None:
+            continue
+        tc_fs = 76 if IS_WIDE else 128
+        tc_y = 64 if IS_WIDE else 160
+        tc_tag = rf"{{\an8\fs{tc_fs}\1c{t_hex}\3c&H00080808&\bord10\shad4\pos({960 if IS_WIDE else 540},{tc_y})\fad(0,180)}}"
+        lines.append(f"Dialogue: 3,{ass_ts(t_hit)},{ass_ts(min(dur, t_hit + t_dur))},HudStat,,0,0,0,,{tc_tag}{lbl}")
 
     out_ass.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return len(chunks), hud_hits

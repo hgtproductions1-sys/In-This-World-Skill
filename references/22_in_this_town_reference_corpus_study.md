@@ -1,6 +1,8 @@
 # 22 — "In This Town" 23-Video Reference Corpus Study & 7-Archetype Standard
 
-> **Scope**: Empirical multimodal study of **23** viral `9:16` "In This Town" reference videos (10 creators, `720x1280 @ 30.0 fps`) synthesized alongside our **Ep26 v5** `16:9` flagship standard (`1920x1080 @ 24 fps`, `467.26 s`). Every number below was measured directly from frame cut detection, HSV luma/saturation, Farneback optical flow, `faster-whisper tiny.en` alignment, autocorrelation pitch `F0`, spectral centroid, BGM-vs-speech dB separation, and non-speech SFX transient detection.
+> **Scope**: Empirical multimodal study of **23** viral `9:16` "In This Town" reference videos (11 creators, `720x1280 @ 30.0 fps`) synthesized alongside our **Ep26 v5** `16:9` flagship standard (`1920x1080 @ 24 fps`, `467.26 s`). Every number below was measured directly from frame cut detection, HSV luma/saturation, Farneback optical flow, `faster-whisper tiny.en` alignment, autocorrelation pitch `F0`, spectral centroid, BGM-vs-speech dB separation, and non-speech SFX transient detection.
+>
+> **Deep Forensics Update**: See [`24_rea_video_deep_forensics_23_refs.md`](24_rea_video_deep_forensics_23_refs.md) for the full `rea-video` pass (`UVR-MDX-NET`, `BandIt v2` isolated SFX, `SenseVoice` active `wps`, `pyannote/CAM++` diarization, `RapidOCR` exact hex/MarginV/font-height specs, transition taxonomy, and visual verification across all 11 creators).
 >
 > **Copyright Hygiene**: Zero third-party video clips or screenshots are stored in this repository. Only our original data infographic (`assets/guidelines/in_this_town_6_archetypes_chart.jpg`), code modules, and analytical specs live here.
 

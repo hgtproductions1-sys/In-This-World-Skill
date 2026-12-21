@@ -205,6 +205,7 @@ Open the contact sheet, thumbnail and every QA still; scrub the fights and slow-
 | `references/21_visual_guidelines_atlas.md` | All 21 guideline boards, 7-archetype chart & Ep26 v5 QA proof renders side-by-side |
 | `references/22_in_this_town_reference_corpus_study.md` | 23-video "In This Town" corpus study, 7 archetypes, looks, grades, captions & multi-voice cast |
 | `references/23_autonomous_opus_grade_polishing_protocol.md` | Opus 5.5 Ep26 v1->v5 breakdown & 12-gate autonomous `polish_and_audit.py` loop |
+| `references/24_rea_video_deep_forensics_23_refs.md` | Full `rea-video` forensics across all 23 refs (UVR, BandIt v2 SFX, SenseVoice wps, CAM++ speakers, OCR hex/MarginV, transitions) |
 
 ## 6. Archetype selection & autonomous Opus-grade polishing
 
@@ -212,6 +213,7 @@ Before writing or rendering any episode, pick one of the **7 production presets*
 
 - **New 3D Looks (`sets.py`)**: `bright_blox_goopie`, `aura_monochrome_blackout`, `kiko_noir_lantern`, `sunset_poetic_lake`, `urban_spark_night`.
 - **New Color Grades (`grade.py`)**: `bright_blox`, `noir_cinema`, `poetic_sunset` (`vivid` preserved).
-- **New Transitions (`transitions.py`)**: `apply_awakening_color_drain()`, `apply_cinema_letterbox(box_aspect=1.0)`.
-- **New Caption Styles (`master.py`)**: `goopie_pop`, `kiko_cinema`, `poetic_glow` (`classic` default preserved).
+- **New Transitions (`transitions.py`)**: `apply_awakening_color_drain()`, `apply_cinema_letterbox(box_aspect=1.0)`, `apply_archetype_transitions()` (`flash`, `blur`, `whip`, `zoom`, `dissolve`, `red_peril`).
+- **New Caption Styles (`master.py`)**: `goopie_pop` (`#e0f72a`, 122px, MV=572), `aura_white_pop` (`#fafbfc`, 98px, MV=593), `kiko_cinema` (`#f5d44a`, thick stroke, MV=560), `poetic_glow` (`#2351bb` glow), plus optional `TIME_CARDS` (`DAY 1`, `1 HOUR`, title overlays) — `classic` default preserved.
+- **`rea-video` Audio & Pacing Rules**: Never force beat-synced cuts (`0/23` refs cut on beats); target `3.1–3.8 wps` active speech, `2.4–5.5` isolated SFX/10s aligned to text/cut pops, `-11 to -13 dB` story BGM gap, and deliberate silence drops.
 

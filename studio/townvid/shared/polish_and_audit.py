@@ -164,7 +164,7 @@ def _check_gate_02_pacing_and_twist_pause(words: list[dict], timings: dict, arch
     return {
         "gate": "02_pacing_and_twist_pause",
         "status": status,
-        "detail": f"WPM={wpm:.1f} (target {arch['wpm_target']}), max_back_half_gap={max_back_gap:.2f}s, dur={dur:.2f}s",
+        "detail": f"WPM={wpm:.1f} (target {arch['wpm_target']}, wps_ref={arch.get('rate_wps_target', 'n/a')}), max_back_half_gap={max_back_gap:.2f}s, dur={dur:.2f}s",
         "fix": "Adjust resample lift / speech rate and insert 0.65-1.15s pause before the twist cue.",
     }
 
@@ -607,7 +607,7 @@ def _check_gate_10_sfx_density_and_music_dynamics(clip_dir: Path, cfg: Any, dur_
     return {
         "gate": "10_sfx_density_and_music_dynamics",
         "status": status,
-        "detail": f"sfx_events={sfx_n} ({per_10s:.1f}/10s vs target {target:.1f}/10s), music_configured={has_music}",
+        "detail": f"sfx_events={sfx_n} ({per_10s:.1f}/10s vs total {target:.1f}/10s | BandIt_ref={arch.get('sfx_isolated_target', 'n/a')}/10s), music_configured={has_music}",
         "fix": "Add transition/impact/UI SFX cues to EXTRA_SFX and configure music phases + silence_drop in ep_config.py.",
     }
 
@@ -624,7 +624,7 @@ def _check_gate_11_captions_safe_zone(ep_dir: Path | None, cfg: Any, arch: dict)
         return {
             "gate": "11_captions_safe_zone",
             "status": "PASS" if ok else "FAIL",
-            "detail": f"overlays.ass lines={dlg_lines}, MarginV={margin_v} (min {min_mv}), style={getattr(cfg, 'CAPTION_STYLE', arch['caption_style'])}",
+            "detail": f"overlays.ass lines={dlg_lines}, MarginV={margin_v} (min {min_mv}, ref={arch.get('caption_margin_v_1920', 'n/a')}), style={getattr(cfg, 'CAPTION_STYLE', arch['caption_style'])}",
             "fix": "Run master.py build_ass() with safe MarginV (>=66 wide / >=370 portrait).",
         }
     return {
