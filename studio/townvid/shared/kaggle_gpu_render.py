@@ -468,13 +468,19 @@ def _dataset_exists(ds_ref: str, env: dict[str, str]) -> bool:
 
 def _wait_dataset_ready(ds_ref: str, env: dict[str, str], max_wait_s: int = 600) -> None:
     t0 = time.time()
+    transient_403_404 = 0
     while time.time() - t0 < max_wait_s:
         r = _run_kaggle(["datasets", "status", ds_ref], env, check=False, timeout=45)
         txt = ((r.stdout or "") + " " + (r.stderr or "")).strip().lower()
         if "ready" in txt:
             log(f"[DATASET] {ds_ref} is READY")
             return
-        if "error" in txt or "failed" in txt:
+        if ("403" in txt or "404" in txt or "not found" in txt or "forbidden" in txt) and transient_403_404 < 12:
+            transient_403_404 += 1
+            log(f"[DATASET] Waiting for {ds_ref} to propagate (attempt {transient_403_404}/12)...")
+            time.sleep(6)
+            continue
+        if ("error" in txt and "client error" not in txt) or "failed" in txt:
             raise RuntimeError(f"Dataset {ds_ref} failed: {txt}")
         log(f"[DATASET] Waiting for {ds_ref}: {txt[:120]}")
         time.sleep(8)
@@ -545,6 +551,27 @@ def find_input(filename: str) -> pathlib.Path | None:
             if p.is_file():
                 return p
     return None
+
+
+def find_input_dir(marker_rel: str) -> pathlib.Path | None:
+    root = pathlib.Path("/kaggle/input")
+    if not root.exists():
+        return None
+    for p in root.rglob(pathlib.Path(marker_rel).name):
+        if p.exists():
+            # Walk up relative parts count to recover dataset root
+            rel_parts = len(pathlib.Path(marker_rel).parts)
+            cand = p
+            for _ in range(rel_parts):
+                cand = cand.parent
+            if (cand / marker_rel).exists():
+                return cand
+    return None
+
+
+def overlay_tree(src: pathlib.Path, dst: pathlib.Path) -> None:
+    dst.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["cp", "-a", f"{src}/.", str(dst)], check=True)
 
 
 def safe_extract(tar_path: pathlib.Path, dest: pathlib.Path) -> None:
@@ -749,16 +776,26 @@ def main() -> int:
     OUT.mkdir(parents=True, exist_ok=True)
     log("=== ITW Kaggle Blender __BLENDER_VER__ Worker Starting ===")
     assets_tar = find_input("tse_assets.tar.gz")
-    bakes_tar = find_input("ep_code_bakes.tar.gz")
-    if not assets_tar:
-        raise FileNotFoundError("tse_assets.tar.gz not found under /kaggle/input")
-    if not bakes_tar:
-        raise FileNotFoundError("ep_code_bakes.tar.gz not found under /kaggle/input")
+    if assets_tar:
+        log(f"Unpacking Tier-1 assets tar: {assets_tar}")
+        safe_extract(assets_tar, TSE)
+    else:
+        assets_dir = find_input_dir("assets/forma") or find_input_dir("bounce/render/blender_render.py")
+        if not assets_dir:
+            raise FileNotFoundError("Neither tse_assets.tar.gz nor auto-unpacked assets/ found under /kaggle/input")
+        log(f"Overlaying auto-unpacked Tier-1 assets dir: {assets_dir}")
+        overlay_tree(assets_dir, TSE)
 
-    log(f"Unpacking Tier-1 assets: {assets_tar}")
-    safe_extract(assets_tar, TSE)
-    log(f"Unpacking Tier-2 bakes : {bakes_tar}")
-    safe_extract(bakes_tar, TSE)
+    bakes_tar = find_input("ep_code_bakes.tar.gz")
+    if bakes_tar:
+        log(f"Unpacking Tier-2 bakes tar: {bakes_tar}")
+        safe_extract(bakes_tar, TSE)
+    else:
+        bakes_dir = find_input_dir("job_spec.json")
+        if not bakes_dir:
+            raise FileNotFoundError("Neither ep_code_bakes.tar.gz nor auto-unpacked job_spec.json found under /kaggle/input")
+        log(f"Overlaying auto-unpacked Tier-2 bakes dir: {bakes_dir}")
+        overlay_tree(bakes_dir, TSE)
 
     spec = json.loads((TSE / "job_spec.json").read_text(encoding="utf-8"))
     clip_dir = TSE / "bounce" / "clips" / spec["clip_name"]
@@ -1187,13 +1224,19 @@ def main() -> int:
 
     timeout_s = max(300, min(43200, args.timeout))
     log(f"[PUSH] Pushing kernel {kernel_ref} (accelerator={args.accelerator}, timeout={timeout_s}s)...")
-    _run_kaggle(["kernels", "push", "-p", str(kernel_dir), "-t", str(timeout_s), "--accelerator", args.accelerator], env, check=True, timeout=180)
+    pr = _run_kaggle(["kernels", "push", "-p", str(kernel_dir), "-t", str(timeout_s), "--accelerator", args.accelerator], env, check=True, timeout=180)
+    push_txt = ((pr.stdout or "") + "\n" + (pr.stderr or "")).strip()
+    if push_txt:
+        log(f"[PUSH] {push_txt}")
+    if "kernel push error" in push_txt.lower() or ("error:" in push_txt.lower() and "successfully pushed" not in push_txt.lower()):
+        raise RuntimeError(f"Kaggle rejected kernel push (CLI exited 0): {push_txt}")
     log(f"[PUSH] Submitted {kernel_ref}")
 
     if args.no_wait:
         log(f"Run later: python3 {Path(__file__).name} --ep {args.ep or ep_tag} --status | --logs | --pull")
         return 0
 
+    transient_404 = 0
     while True:
         time.sleep(max(5, args.poll_sec))
         sr = _run_kaggle(["kernels", "status", kernel_ref], env, check=False, timeout=45)
@@ -1202,7 +1245,11 @@ def main() -> int:
         low = st.lower()
         if "complete" in low:
             break
-        if "error" in low or "cancel" in low:
+        if ("404" in low or "not found" in low) and transient_404 < 6:
+            transient_404 += 1
+            log(f"[STATUS] Waiting for kernel propagation ({transient_404}/6)...")
+            continue
+        if ("error" in low and "client error" not in low) or "cancel" in low or ("404" in low and transient_404 >= 6):
             log("[ERR] Kernel ended abnormally. Fetching tail of logs:")
             lr = _run_kaggle(["kernels", "logs", kernel_ref], env, check=False, timeout=60)
             print(((lr.stdout or "") + "\n" + (lr.stderr or ""))[-2500:])

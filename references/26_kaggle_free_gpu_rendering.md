@@ -99,6 +99,9 @@ python3 "$KR" --ep 028 --pull --join
 | Missing NVIDIA EGL ICD | Black frames or software fallback in headless EEVEE | Auto-discovers `libEGL_nvidia.so.0`, writes `10_nvidia.json`, runs `ldconfig`, logs `gpu.platform` probe |
 | `kaggle==2.2.5` missing `six` | `ModuleNotFoundError: No module named 'six'` on import | `setup_studio.sh --with-kaggle` explicitly installs `six` alongside `kaggle>=2.2.5` & `kagglehub>=1.0.3` |
 | JSON pasted into `KAGGLE_API_TOKEN` | `kaggle 2.2.5` rejects non-`KGAT_` string | `_prepare_kaggle_auth()` converts JSON or `username:key` to `~/.kaggle/kaggle.json` (`0600`) and pops `KAGGLE_API_TOKEN` |
+| Transient `403`/`404` after `datasets create` | Eventual consistency makes `getdatasetstatus` briefly return `403` | `_wait_dataset_ready()` retries transient `403/404` up to 12× (`6 s` apart) |
+| Kaggle auto-unpacks `.tar.gz` datasets | `/kaggle/input/<slug>/` holds extracted dirs instead of `.tar.gz` | Worker supports both raw `.tar.gz` archives and auto-unpacked dirs via `overlay_tree()` |
+| `kaggle kernels push` exits `0` on error | Prints `Kernel push error: ...` (e.g. concurrent batch cap `1`) with `rc=0` | Orchestrator scans stdout/stderr for `Kernel push error:` and raises cleanly |
 
 ---
 
