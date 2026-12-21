@@ -1,10 +1,12 @@
 # In This World Skill
 
-**The complete AI Agent Skill (`SKILL.md` + 25 stage manuals) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing all 6 viral `9:16` *"In This Town"* archetypes plus long-form `16:9` *"In This World..."* action-fantasy stories — verified autonomously by the 12-gate `polish_and_audit.py` auditor.**
+**The complete AI Agent Skill (`SKILL.md` + 26 stage manuals + [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing all 6 viral `9:16` *"In This Town"* archetypes plus long-form `16:9` *"In This World..."* action-fantasy stories — verified autonomously by the 12-gate `polish_and_audit.py` auditor, with turnkey Local-GPU runners (`local_gpu_voice.py` & `local_gpu_render.py`).**
 
-Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)** production benchmark: `1920x1080`, `24 fps`, `467.25 s`, `11,214` frames, `-14.0 LUFS`, `0` black frames, and `0` blocking/motion/lip-sync/combat audit errors — engineered so any human creator or AI coding agent can reproduce the exact same result using **either \$0 local/free tools or paid APIs/GPUs**.
+Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)**, **Episode 27 (*Sky Eagle Town*, 9:16 2-min Short)**, and **Episode 28 (*The Zero-Energy Vessel*, 16:9 6m48s JJK/Cinetic v3)** production benchmarks — engineered so any human creator or AI coding agent can reproduce the exact same result on a **local NVIDIA GPU workstation** or using cloud/paid APIs/GPUs.
 
 [![Thumbnail Showcase](assets/guidelines/ep26_thumbnail.jpg)](examples/ep26_one_million_mortal_swings/README.md)
+
+> **Running locally on your own GPU (no Colab)?** Start with **[`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)** (copy-paste first-turn AI prompt, full repo locator, OS-by-OS setup, VRAM scaling matrix, `rea-video` 23-ref laws, 25-entry troubleshooting bible, and 3 end-to-end playbooks).
 
 ---
 
@@ -76,9 +78,9 @@ Then read [`SKILL.md`](SKILL.md) top to bottom.
 ### 2. Set Up the 3D Studio Environment (`$ITW_STUDIO`)
 ```bash
 cd In-This-World-Skill
-bash scripts/setup_studio.sh
+bash scripts/setup_studio.sh --local-gpu --bootstrap-assets
 ```
-This clones `CocajolaOffical/town-story-engine` at pinned commit `709befb`, overlays [`studio/engine_overlay/`](studio/engine_overlay/), installs `townvid/` + `tools/` + `colab/` side-by-side in `$ITW_STUDIO` (default `~/itw-studio`), creates `.venv`, and downloads headless **Blender 4.0.2**.
+This clones `CocajolaOffical/town-story-engine` at pinned commit `709befb`, overlays [`studio/engine_overlay/`](studio/engine_overlay/), syncs the `forma/*.glb` + `cc0_jjk/` 3D asset vault, installs `townvid/` + `tools/` + `colab/` side-by-side in `$ITW_STUDIO` (default `~/itw-studio`), creates `.venv`, downloads headless **Blender 4.0.2**, and checks your local NVIDIA GPU / prints CUDA TTS setup guidance. (Omit flags for minimal default setup.)
 
 Export the workspace paths and run diagnostics:
 ```bash
@@ -127,13 +129,17 @@ Follow the 8-command workflow in [`references/00_quickstart.md`](references/00_q
 | [`references/22_in_this_town_reference_corpus_study.md`](references/22_in_this_town_reference_corpus_study.md) | 23-video *"In This Town"* telemetry study, 7 archetypes, 5 looks, 3 grades, 4 caption styles & 10-role cast |
 | [`references/23_autonomous_opus_grade_polishing_protocol.md`](references/23_autonomous_opus_grade_polishing_protocol.md) | Ep26 v1->v5 Opus 5.5 defect deconstruction & 12-gate autonomous `polish_and_audit.py` workflow |
 | [`references/24_rea_video_deep_forensics_23_refs.md`](references/24_rea_video_deep_forensics_23_refs.md) | Full `rea-video` forensics (UVR, BandIt v2 SFX, SenseVoice, CAM++, RapidOCR pixels, transitions, visual review of all 11 creators) |
-| [`studio/`](studio/) | Clean v5 engine overlay (`town-story-engine`), shared modules, Ep26 example, Colab/RunPod scripts |
-| [`scripts/`](scripts/) | [`setup_studio.sh`](scripts/setup_studio.sh) & [`check_env.py`](scripts/check_env.py) |
+| [`references/25_local_gpu_workstation_handoff.md`](references/25_local_gpu_workstation_handoff.md) | Exhaustive local NVIDIA GPU workstation handoff (also at repo root [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)) |
+| [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md) | Top-level Local-GPU Master Handoff (first-turn prompt, repo locator, OS setup, VRAM matrix, 25-bug bible, 3 playbooks) |
+| [`studio/`](studio/) | Clean v5 engine overlay (`town-story-engine` incl. `jjk_*` & `sky_eagle_*` sets), shared modules, `studio/tools/` (Remotion 9:16 Shorts), `studio/ep28_jjk/`, Colab/RunPod scripts |
+| [`scripts/`](scripts/) | [`setup_studio.sh`](scripts/setup_studio.sh) (`--local-gpu --bootstrap-assets`) & [`check_env.py`](scripts/check_env.py) |
 | [`templates/`](templates/) | Starter `build_epNNN.py`, `ep_config.py`, and `script_template.md` |
-| [`examples/`](examples/ep26_one_million_mortal_swings/README.md) | Ep26 (*One Million Mortal Swings*) benchmark tour & proof boards |
+| [`examples/`](examples/) | [`ep26_one_million_mortal_swings`](examples/ep26_one_million_mortal_swings/README.md) · [`ep27_sky_eagle_town`](examples/ep27_sky_eagle_town/README.md) · [`ep28_the_zero_energy_vessel`](examples/ep28_the_zero_energy_vessel/README.md) |
 
-### Autonomous Reference & Polish Modules (`studio/townvid/shared/`)
+### Autonomous Reference, Local-GPU & Polish Modules (`studio/townvid/shared/`)
 
+- [`local_gpu_render.py`](studio/townvid/shared/local_gpu_render.py) — Turnkey multi-worker Blender `4.0.2` local GPU renderer (longest-first `bake.json` scheduling, `>1024 B` per-frame resume, `--smoke`, `--proof-grid`, `--segs`, `--join`, conditional Linux EGL).
+- [`local_gpu_voice.py`](studio/townvid/shared/local_gpu_voice.py) — Turnkey local GPU TTS + ASR runner (`qwen3` fp16/`sdpa`, `chatterbox`, `kokoro`, `edge`, `elevenlabs`, `faster-whisper`, CC BY 4.0 `huss` splicing, archetype silence drops).
 - [`town_archetypes.py`](studio/townvid/shared/town_archetypes.py) — Typed registry for all 7 production archetypes (`--list`, `--blueprint`, `--validate`).
 - [`multi_voice.py`](studio/townvid/shared/multi_voice.py) — TTS sanitizer (`clean_say`), 10-role voice presets (`kokoro` / `edge` / `elevenlabs`), and automatic pre-twist silence pauses.
 - [`polish_and_audit.py`](studio/townvid/shared/polish_and_audit.py) — 12-gate pre-render & post-master auditor (`FAIL == 0` required; OpenCV + zero-dependency `ffmpeg` fallback).

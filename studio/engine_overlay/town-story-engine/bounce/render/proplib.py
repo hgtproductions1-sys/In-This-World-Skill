@@ -639,6 +639,14 @@ FORMA_GLBS = {
     "fx_kr_system_window_blue", "fx_kr_system_window_gold", "fx_kr_system_window_red",
     "fx_slash_arc_iron", "fx_slash_arc_sovereign", "fx_cross_slash_x",
     "fx_ground_crater_burst", "fx_clash_spark_cone", "fx_sovereign_sword_ring",
+    # Episode 27 Sky-Eagle Town custom classic-Roblox GLB props (build_forma_eagle.py)
+    "brass_wrench", "brass_compass", "gold_ingot_crate", "wing_shackle_chain",
+    "mini_gold_blimp", "baby_golden_eaglet",
+    # Episode 28 JJK custom GLB weapons, relics, Shikigami & shrines (build_forma_jjk.py)
+    "cursed_finger_relic", "talisman_seal_box", "slaughter_cursed_dagger",
+    "exorcist_iron_hammer", "cursed_resonance_nail", "inverted_heaven_halberd",
+    "jade_shadow_wolf", "vermilion_torii_gate", "stone_toro_lantern",
+    "malevolent_skull_shrine", "floating_ofuda_pillar", "eighteen_relic_holo_map",
 }
 
 MAGIC_GLOW_PROPS = {
@@ -647,6 +655,10 @@ MAGIC_GLOW_PROPS = {
     "dragon_crown", "hunter_cloak",
     "black_iron_greatsword", "sovereign_hwandudaedo", "sun_apostle_spear", "abyssal_monarch_cleaver",
     "aegis_crystal_shield",
+    "cursed_finger_relic", "talisman_seal_box", "slaughter_cursed_dagger",
+    "exorcist_iron_hammer", "cursed_resonance_nail", "inverted_heaven_halberd",
+    "jade_shadow_wolf", "stone_toro_lantern", "malevolent_skull_shrine",
+    "floating_ofuda_pillar", "eighteen_relic_holo_map",
 }
 
 
@@ -730,7 +742,7 @@ def _build_forma_glb(name, parent=None):
                                 if nd.type == "BSDF_PRINCIPLED":
                                     ec = nd.inputs.get("Emission Color")
                                     es = nd.inputs.get("Emission Strength")
-                                    if ec and es and sum(ec.default_value[:3]) > 0.08:
+                                    if ec and es and es.default_value > 0.05 and sum(ec.default_value[:3]) > 0.08:
                                         es.default_value = 2.25 if is_fx else 1.75
 
     root, clones = _clone_glb_cached(glb, "prop_" + name, post_init_fn=_init_forma)
@@ -769,6 +781,25 @@ def fantasy_cc0(rel_path, loc=(0.0, 0.0, 0.0), yaw=0.0, scale=1.0, pitch=0.0, ro
     full = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "fantasy_cc0", rel_path))
     stem = os.path.splitext(os.path.basename(rel_path))[0]
     root, clones = _clone_glb_cached(full, "fcc0_" + stem)
+    if not shadows:
+        for c in clones:
+            if getattr(c, "type", None) == "MESH":
+                c.visible_shadow = False
+    root.location = loc
+    root.rotation_euler = (math.radians(pitch), math.radians(roll), math.radians(yaw))
+    root.scale = (scale, scale, scale) if isinstance(scale, (int, float)) else tuple(scale)
+    if occ:
+        S.occluder([root])
+    return root
+
+
+def cc0_jjk(glb_stem, loc=(0.0, 0.0, 0.0), yaw=0.0, scale=1.0, pitch=0.0, roll=0.0, occ=False, shadows=True):
+    """Place a verified CC0 3D model from assets/cc0_jjk/<glb_stem>.glb (e.g. Khronos Lantern.glb)."""
+    import os
+    fname = glb_stem if glb_stem.endswith(".glb") else glb_stem + ".glb"
+    full = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "assets", "cc0_jjk", fname))
+    stem = os.path.splitext(fname)[0]
+    root, clones = _clone_glb_cached(full, "cc0jjk_" + stem)
     if not shadows:
         for c in clones:
             if getattr(c, "type", None) == "MESH":

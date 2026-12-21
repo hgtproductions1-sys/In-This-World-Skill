@@ -28,8 +28,8 @@ CFG = importlib.util.module_from_spec(_cs)
 _cs.loader.exec_module(CFG)
 ENGINE = STUDIO / "town-story-engine"
 CLIP = ENGINE / "bounce" / "clips" / CFG.CLIP
-BLENDER = Path(os.environ.get("BLENDER_BIN", "blender"))
-ART_DIR = Path(os.environ.get("ITW_OUT_DIR", os.path.expanduser("~/itw_out")))
+BLENDER = Path("/home/antigravity/blender-4.0.2-linux-x64/blender")
+ART_DIR = Path("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b7adf685-0d06-4360-ae5e-99701cd710d9")
 
 RENDER_FPS = int(getattr(CFG, "RENDER_FPS", 10))
 IS_WIDE = getattr(CFG, "ASPECT", "9:16") == "16:9"

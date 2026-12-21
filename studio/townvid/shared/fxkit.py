@@ -679,3 +679,30 @@ def bvfx_aura_pillar(at, actor=None, pos=(0.0, 0.0, 0.0), height=6.5, radius=2.2
         "actor": actor, "pos": [float(v) for v in pos],
         "height": float(height), "radius": float(radius), "color": color, "sub_color": sub_color,
     }
+
+
+def bvfx_black_flash(at, x, y, z=2.6, radius=3.6, color="#ff1e42", dur=0.58):
+    """JJK Black-Flash: obsidian spatial core + crimson Fresnel rim + 10 jagged lightning bolts + pulse light."""
+    return {
+        "kind": "bvfx_black_flash", "at": at, "dur": dur,
+        "pos": [float(x), float(y), float(z)], "radius": float(radius), "color": color,
+    }
+
+
+def bvfx_cursed_aura(at, actor=None, pos=(0.0, 0.0, 0.0), height=5.2, radius=1.15, color="#38bdf8", sub_color="#6366f1", dur=2.6):
+    """Hollow backface-culled Fresnel Cursed Energy aura (radius clamped <= 1.25 so faces stay clear)."""
+    return {
+        "kind": "bvfx_cursed_aura", "at": at, "dur": dur,
+        "actor": actor, "pos": [float(v) for v in pos],
+        "height": float(height), "radius": min(1.25, float(radius)), "color": color, "sub_color": sub_color,
+    }
+
+
+def bvfx_domain_barrier(at, x=0.0, y=-3.0, z=0.0, radius=30.0, color="#dc2626", vein_color="#6d28d9", dur=4.5):
+    """30m hollow backface-culled Fresnel Domain Expansion hemisphere + counter-rotating ground seal mandalas."""
+    return {
+        "kind": "bvfx_domain_barrier", "at": at, "dur": dur,
+        "pos": [float(x), float(y), float(z)], "radius": float(radius),
+        "color": color, "vein_color": vein_color,
+    }
+

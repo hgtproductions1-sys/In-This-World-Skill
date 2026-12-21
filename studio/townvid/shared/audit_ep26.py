@@ -24,6 +24,9 @@ VALID_BVFX = {
     "bvfx_system_holo",
     "bvfx_clash_burst",
     "bvfx_aura_pillar",
+    "bvfx_black_flash",
+    "bvfx_cursed_aura",
+    "bvfx_domain_barrier",
 }
 
 _G_STORY = None

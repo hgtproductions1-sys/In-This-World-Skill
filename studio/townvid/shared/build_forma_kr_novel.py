@@ -19,7 +19,6 @@ and render a 4-angle quad validation catalog sheet to `<artifact_dir>/forma_kr_n
  14. fx_sovereign_sword_ring    16-Blade 3D Orbiting Mortal Sword Formation halo (5.6m diameter)
 """
 from __future__ import annotations
-import os
 
 import math
 import subprocess
@@ -31,7 +30,7 @@ STUDIO = Path(__file__).resolve().parents[2]
 SCULTA = STUDIO / "vendor" / "forma" / "target" / "release" / "sculta"
 OUT_DIR = STUDIO / "town-story-engine" / "assets" / "forma"
 PREV = Path(__file__).resolve().parent / "forma_kr_previews"
-ART_DIR = Path(os.environ.get("ITW_OUT_DIR", os.path.expanduser("~/itw_out")))
+ART_DIR = Path("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b7adf685-0d06-4360-ae5e-99701cd710d9")
 
 
 def pts(seq):

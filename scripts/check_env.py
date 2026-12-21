@@ -84,12 +84,57 @@ def main() -> int:
     tse = studio / "town-story-engine"
     add("cc0_fantasy_kits", (tse / "assets" / "fantasy_cc0").exists(), "WARN",
         str(tse / "assets" / "fantasy_cc0"))
+    forma_dir = tse / "assets" / "forma"
+    forma_glbs = list(forma_dir.glob("*.glb")) if forma_dir.exists() else []
+    cc0_jjk_dir = tse / "assets" / "cc0_jjk"
+    cc0_jjk_files = [p for p in cc0_jjk_dir.iterdir() if p.is_file()] if cc0_jjk_dir.exists() else []
+    add(
+        "forma_glb_vault",
+        len(forma_glbs) > 0 and cc0_jjk_dir.exists(),
+        "WARN",
+        f"forma={len(forma_glbs)} .glb ({forma_dir}); cc0_jjk={len(cc0_jjk_files)} files ({cc0_jjk_dir})",
+    )
     add("face_decals", (tse / "assets" / "generated" / "faces" / "determined_talk_a.png").exists(), "WARN",
         "run tools/build_expressive_faces.py")
     add("huss_cc_sfx", (tse / "assets" / "sfx" / "huss_cc_0.wav").exists(), "WARN",
         "download CC BY 4.0 huss & run colab/huss_cut.py")
     music_dir = Path.home() / "music_cc0"
     add("music_cc0", music_dir.exists(), "WARN", f"{music_dir} (OpenGameArt CC0 tracks)")
+
+    # Turnkey Local-GPU runners
+    import ast
+    runner_paths = [
+        studio / "townvid" / "shared" / "local_gpu_render.py",
+        studio / "townvid" / "shared" / "local_gpu_voice.py",
+    ]
+    runner_status = []
+    runners_ok = True
+    for rp in runner_paths:
+        if not rp.exists():
+            runners_ok = False
+            runner_status.append(f"{rp.name}: missing")
+        else:
+            try:
+                ast.parse(rp.read_text(encoding="utf-8"), filename=str(rp))
+                runner_status.append(f"{rp.name}: ok")
+            except SyntaxError as exc:
+                runners_ok = False
+                runner_status.append(f"{rp.name}: syntax error L{exc.lineno}")
+    add("local_gpu_runners", runners_ok, "WARN", "; ".join(runner_status))
+
+    # PyTorch / CUDA probe (safe if torch is not installed)
+    try:
+        import torch  # type: ignore
+        tv = getattr(torch, "__version__", "unknown")
+        if torch.cuda.is_available():
+            dev_name = torch.cuda.get_device_name(0)
+            props = torch.cuda.get_device_properties(0)
+            vram_gb = props.total_memory / (1024 ** 3)
+            add("torch_cuda", True, "WARN", f"torch {tv} | CUDA ready: {dev_name} ({vram_gb:.1f} GB)")
+        else:
+            add("torch_cuda", False, "WARN", f"torch {tv} installed (CPU only; CUDA unavailable)")
+    except Exception:
+        add("torch_cuda", False, "WARN", "torch not installed (optional; needed for local GPU qwen3/chatterbox)")
 
     # GPU / Compute options
     gpu_notes = []

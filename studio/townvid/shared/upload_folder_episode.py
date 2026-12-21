@@ -19,7 +19,6 @@ Per user instruction ("Also just create a folder in the drive for it, no need to
      via `gdrive readonly info <id> --json`, and saves folder/file URLs to `episodes/<ep>/drive_upload.json`.
 """
 from __future__ import annotations
-import os
 
 import argparse
 import importlib.util
@@ -162,7 +161,7 @@ def main() -> None:
 
     write_docs(args.ep, ep_dir, clip_dir, cfg)
 
-    art_dir = Path(os.environ.get("ITW_OUT_DIR", os.path.expanduser("~/itw_out")))
+    art_dir = Path("/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b7adf685-0d06-4360-ae5e-99701cd710d9")
     batch_folder_id = find_or_mkdir(PARENT_DRIVE_ID, BATCH_FOLDER_NAME)
     listing = gdrive_json(["readonly", "ls", batch_folder_id])
     items = listing.get("files", listing) if isinstance(listing, dict) else listing

@@ -1044,3 +1044,151 @@ def build_vfx(data: dict) -> None:
                 root.scale = (env * pl, env * pl, env)
                 root.keyframe_insert("location", frame=f)
                 root.keyframe_insert("scale", frame=f)
+
+        # ---------------------------------------------------------- 9. JJK BLACK-FLASH SPATIAL DISTORTION + CRIMSON LIGHTNING
+        elif kind == "bvfx_black_flash":
+            cx, cy, cz = [float(v) for v in (list(e.get("pos", [0.0, 0.0, 2.6])) + [2.6])[:3]]
+            rad = float(e.get("radius", 3.6))
+            col_rim = str(e.get("color", "#ff1e42"))
+
+            root = _link_ob(f"bvfx_bf_{idx_e}", None)
+            root.location = (cx, cy, cz)
+            _key_zero_bounds(root, f0, f1)
+
+            # Pitch-black inner spatial distortion sphere
+            m_core = glow_mat(f"bf_core_{idx_e}", "#09090d", strength=0.05, alpha=0.98)
+            m_rim = fresnel_dome_mat(f"bf_rim_{col_rim}", col_rim, "#ffffff", strength=4.2, center_alpha=0.05, rim_alpha=0.78)
+            m_bolt = glow_mat(f"bf_bolt_{col_rim}", col_rim, strength=4.6, alpha=0.98)
+            m_blk = glow_mat(f"bf_blk_{idx_e}", "#0b0910", strength=0.1, alpha=0.96)
+
+            core_me = bpy.data.meshes.new(f"bf_corem_{idx_e}")
+            import bmesh as _bm
+            bm = _bm.new()
+            _bm.ops.create_uvsphere(bm, u_segments=20, v_segments=12, radius=rad * 0.24)
+            bm.to_mesh(core_me)
+            bm.free()
+            core_me.materials.append(m_core)
+            core_ob = _link_ob(f"bf_core_{idx_e}", core_me, root)
+
+            rim_me = bpy.data.meshes.new(f"bf_rimm_{idx_e}")
+            bm = _bm.new()
+            _bm.ops.create_uvsphere(bm, u_segments=24, v_segments=14, radius=rad * 0.34)
+            bm.to_mesh(rim_me)
+            bm.free()
+            rim_me.materials.append(m_rim)
+            rim_ob = _link_ob(f"bf_rim_{idx_e}", rim_me, root)
+
+            # 10 jagged 3D crimson-black lightning bolts radiating outward
+            bolts = []
+            for bi in range(10):
+                th = 2.0 * math.pi * bi / 10.0 + rng.uniform(-0.22, 0.22)
+                ph = rng.uniform(-0.42, 0.68)
+                d_v = Vector((math.cos(th) * math.cos(ph), math.sin(th) * math.cos(ph), math.sin(ph))).normalized()
+                b_mat = m_bolt if bi % 3 != 0 else m_blk
+                b_me = _jagged_bolt_mesh(
+                    f"bf_bm_{idx_e}_{bi}", d_v * (rad * 0.16), d_v * (rad * rng.uniform(1.10, 1.55)),
+                    0.11 if bi % 3 != 0 else 0.14, b_mat, rng, steps=9,
+                )
+                bolts.append(_link_ob(f"bf_b_{idx_e}_{bi}", b_me, root))
+
+            # Expanding shock torus ring
+            rg_ob = _link_ob(f"bf_rg_{idx_e}", _ring_disc_mesh(f"bf_rgm_{idx_e}", 0.78, 1.0, 0.08, m_bolt, 36), root)
+            rg_ob.rotation_euler = (math.radians(76.0), math.radians(rng.uniform(-22, 22)), 0.0)
+
+            for f in range(f0, f1 + 1):
+                u = _u_act(frames, f, t0, dur, fps)
+                env = min(1.0, u / 0.12) * max(0.0, 1.0 - max(0.0, u - 0.15) / 0.85) ** 0.75
+                sc = max(0.04, env)
+                root.scale = (sc, sc, sc)
+                root.keyframe_insert("scale", frame=f)
+                rs = rad * (0.28 + 1.05 * (1.0 - (1.0 - u) ** 2.2))
+                rg_ob.scale = (rs, rs, max(0.08, 1.0 - u))
+                rg_ob.keyframe_insert("scale", frame=f)
+                core_ob.scale = (1.0 + 0.18 * math.sin(u * 28.0),) * 3
+                core_ob.keyframe_insert("scale", frame=f)
+                rim_ob.scale = (1.0 + 0.28 * u,) * 3
+                rim_ob.keyframe_insert("scale", frame=f)
+                for bi, bob in enumerate(bolts):
+                    bs = 0.65 + 0.75 * u
+                    bob.rotation_euler = (0.0, 0.0, math.radians((u * 90.0) * (1 if bi % 2 == 0 else -1)))
+                    bob.scale = (bs, bs, bs)
+                    bob.keyframe_insert("rotation_euler", frame=f)
+                    bob.keyframe_insert("scale", frame=f)
+
+            lob = _vfx_light(f"bf_lt_{idx_e}", col_rim, radius=3.0)
+            _key_light_pulse(lob, f0, f1, 220.0, lambda _u, x=cx, y=cy, z=cz: (x, y, z))
+
+        # ---------------------------------------------------------- 10. JJK HOLLOW FRESNEL CURSED AURA (r <= 1.25)
+        elif kind == "bvfx_cursed_aura":
+            actor_nm = e.get("actor")
+            pos_def = tuple(float(v) for v in (list(e.get("pos", [0.0, 0.0, 0.0])) + [0.0])[:3])
+            h_m = min(3.5, float(e.get("height", 3.5)))
+            r_m = min(1.25, float(e.get("radius", 1.15)))
+            col_main = str(e.get("color", "#38bdf8"))
+            col_sub = str(e.get("sub_color", "#6366f1"))
+
+            root = _link_ob(f"bvfx_ca_{idx_e}", None)
+            _key_zero_bounds(root, f0, f1)
+            m_shell = fresnel_dome_mat(f"ca_sh_{col_main}", col_main, col_sub, strength=2.2, center_alpha=0.0, rim_alpha=0.38)
+            m_hx = plasma_mat(f"ca_hx_{col_main}", col_main, col_sub, strength=2.8, alpha=0.42, noise_scale=4.8)
+            m_rng = glow_mat(f"ca_rg_{col_main}", col_main, strength=2.8, alpha=0.75)
+
+            _link_ob(f"ca_sh_{idx_e}", _cyl_mesh(f"ca_shm_{idx_e}", r_m, r_m * 0.72, h_m, m_shell, segs=24, axis="Z"), root)
+            helices = []
+            for hi in range(2):
+                ho = _link_ob(
+                    f"ca_hx_{idx_e}_{hi}",
+                    _helix_ribbon_mesh(f"ca_hxm_{idx_e}_{hi}", r_m * (0.82 + 0.16 * hi), h_m, 1.8, 0.28, m_hx, phase=hi * math.pi),
+                    root,
+                )
+                helices.append(ho)
+            rg = _link_ob(f"ca_rg_{idx_e}", _ring_disc_mesh(f"ca_rgm_{idx_e}", r_m * 1.05, r_m * 1.24, 0.05, m_rng, 32), root)
+            rg.location = (0.0, 0.0, 0.06)
+
+            for f in range(f0, f1 + 1):
+                u = _u_act(frames, f, t0, dur, fps)
+                u_lin = (f - f0) / span
+                ax, ay, az = _actor_xy_at(frames, actor_nm, f, pos_def) if actor_nm else pos_def
+                env = min(1.0, u / 0.14) * (1.0 if u_lin < 0.86 else max(0.06, 1.0 - (u_lin - 0.86) / 0.14))
+                pl = 1.0 + 0.06 * math.sin(u * math.pi * 10.0)
+                root.location = (ax, ay, max(0.0, az))
+                root.scale = (env * pl, env * pl, env)
+                root.keyframe_insert("location", frame=f)
+                root.keyframe_insert("scale", frame=f)
+                for hi, ho in enumerate(helices):
+                    ho.rotation_euler = (0.0, 0.0, math.radians(u * (340.0 if hi == 0 else -300.0)))
+                    ho.keyframe_insert("rotation_euler", frame=f)
+
+        # ---------------------------------------------------------- 11. JJK DOMAIN EXPANSION BARRIER HEMISPHERE
+        elif kind == "bvfx_domain_barrier":
+            cx, cy, cz = [float(v) for v in (list(e.get("pos", [0.0, -3.0, 0.0])) + [0.0])[:3]]
+            rad = float(e.get("radius", 30.0))
+            hem_rad = max(rad, 48.0)
+            col_rim = str(e.get("color", "#dc2626"))
+            col_vein = str(e.get("vein_color", "#6d28d9"))
+
+            root = _link_ob(f"bvfx_dom_{idx_e}", None)
+            root.location = (cx, cy, cz)
+            _key_zero_bounds(root, f0, f1)
+
+            m_dome = fresnel_dome_mat(f"dom_sh_{col_rim}", col_rim, col_vein, strength=2.0, center_alpha=0.0, rim_alpha=0.35)
+            m_ring = glow_mat(f"dom_rg_{col_rim}", col_rim, strength=2.8, alpha=0.88)
+            m_ring2 = glow_mat(f"dom_rg2_{col_vein}", col_vein, strength=2.4, alpha=0.80)
+
+            _link_ob(f"dom_hem_{idx_e}", _hemisphere_mesh(f"dom_hmm_{idx_e}", hem_rad, m_dome, u_segs=36, v_segs=16), root)
+            r1 = _link_ob(f"dom_r1_{idx_e}", _ring_disc_mesh(f"dom_r1m_{idx_e}", 10.6, 11.3, 0.09, m_ring, 48), root)
+            r1.location = (0.0, 0.0, 0.14)
+            r2 = _link_ob(f"dom_r2_{idx_e}", _ring_disc_mesh(f"dom_r2m_{idx_e}", 15.6, 16.5, 0.10, m_ring2, 48), root)
+            r2.location = (0.0, 0.0, 0.12)
+
+            for f in range(f0, f1 + 1):
+                u = _u_act(frames, f, t0, dur, fps)
+                u_lin = (f - f0) / span
+                sc = (0.82 + 0.18 * min(1.0, u / 0.08)) * (1.0 if u_lin < 0.92 else max(0.2, 1.0 - (u_lin - 0.92) / 0.08))
+                root.scale = (sc, sc, sc)
+                root.keyframe_insert("scale", frame=f)
+                r1.rotation_euler = (0.0, 0.0, math.radians(u * 120.0))
+                r2.rotation_euler = (0.0, 0.0, math.radians(-u * 95.0))
+                r1.keyframe_insert("rotation_euler", frame=f)
+                r2.keyframe_insert("rotation_euler", frame=f)
+

@@ -161,6 +161,26 @@ PROPS = {
     "fx_ground_crater_burst":    dict(size=(4.37, 4.62, 1.01)),
     "fx_clash_spark_cone":       dict(size=(2.24, 0.92, 2.24)),
     "fx_sovereign_sword_ring":   dict(size=(5.17, 5.17, 2.05)),
+    # Episode 27 Sky-Eagle Town custom classic-Roblox GLB props (build_forma_eagle.py)
+    "brass_wrench":              dict(size=(0.89, 2.54, 0.26), hand=True, grip=(0.0, -0.55, -1.62), hold_rot=(0.0, 0.0, 0.0)),
+    "brass_compass":             dict(size=(1.18, 1.30, 0.45), hand=True, grip=(0.0, -0.25, -1.58), hold_rot=(0.0, 0.0, 0.0)),
+    "gold_ingot_crate":          dict(size=(2.92, 2.12, 1.91)),
+    "wing_shackle_chain":        dict(size=(1.15, 3.82, 3.82)),
+    "mini_gold_blimp":           dict(size=(5.45, 10.34, 6.93)),
+    "baby_golden_eaglet":        dict(size=(7.75, 4.12, 4.16)),
+    # Episode 28 Jujutsu Kaisen-inspired GLB weapons, relics, Shikigami & shrines (build_forma_jjk.py)
+    "cursed_finger_relic":       dict(size=(0.45, 1.35, 0.45), hand=True, grip=(0.0, -0.10, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
+    "talisman_seal_box":         dict(size=(0.95, 1.45, 0.85), hand=True, grip=(0.0, -0.25, -1.65), hold_rot=(-90.0, 0.0, 0.0)),
+    "slaughter_cursed_dagger":   dict(size=(0.35, 2.55, 0.22), hand=True, grip=(0.0, -0.55, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
+    "exorcist_iron_hammer":      dict(size=(0.95, 2.15, 0.55), hand=True, grip=(0.0, -0.45, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
+    "cursed_resonance_nail":     dict(size=(0.38, 1.55, 0.38), hand=True, grip=(0.0, -0.20, -1.55), hold_rot=(-90.0, 0.0, 0.0)),
+    "inverted_heaven_halberd":   dict(size=(0.85, 3.65, 0.28), hand=True, grip=(0.0, -0.95, -1.60), hold_rot=(-90.0, 0.0, 0.0)),
+    "jade_shadow_wolf":          dict(size=(2.10, 3.80, 2.55)),
+    "vermilion_torii_gate":      dict(size=(9.60, 1.80, 9.20)),
+    "stone_toro_lantern":        dict(size=(1.65, 1.65, 3.45)),
+    "malevolent_skull_shrine":   dict(size=(7.80, 5.40, 7.60)),
+    "floating_ofuda_pillar":     dict(size=(1.45, 1.45, 4.80)),
+    "eighteen_relic_holo_map":   dict(size=(4.40, 3.10, 2.35)),
 }
 HAND = {k for k, v in PROPS.items() if v.get("hand")}
 
@@ -203,6 +223,15 @@ SURFACES = {
     },
     "kr_monarch_sanctum": {
         "monarch_dais": (-3.4, -10.2, 3.4, -7.4, 3.15),
+    },
+    "jjk_exorcist_courtyard": {
+        "seal_vault_dais": (-2.6, -7.6, 2.6, -5.0, 2.85),
+    },
+    "jjk_weeping_torii_womb": {
+        "torii_altar": (-2.4, -8.2, 2.4, -5.8, 2.55),
+    },
+    "jjk_domain_purgatory": {
+        "shrine_step": (-3.4, -11.8, 3.4, -7.6, 1.05),
     },
 }
 
@@ -263,6 +292,17 @@ SEATS = {
     },
     "kr_monarch_sanctum": {
         "throne": (0.0, -16.0, 0.0, 2.40),
+    },
+    "jjk_exorcist_courtyard": {
+        "bench_l": (-14.0, 2.0, 0.0, 1.50),
+        "bench_r": (14.0, 2.0, 0.0, 1.50),
+    },
+    "jjk_weeping_torii_womb": {
+        "bench_l": (-12.5, 2.0, 0.0, 1.50),
+        "bench_r": (12.5, 2.0, 0.0, 1.50),
+    },
+    "jjk_domain_purgatory": {
+        "altar_seat": (0.0, -10.8, 0.0, 1.05),
     },
 }
 SWING_SEATS = ((-2.2, 0.0), (2.2, 0.0))       # seat offsets inside a swing_set prop; seat top 1.66

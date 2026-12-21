@@ -15,9 +15,9 @@ from PIL import Image, ImageDraw
 STUDIO = Path(__file__).resolve().parents[2]
 ENGINE = STUDIO / "town-story-engine"
 EP_DIR = STUDIO / "townvid" / "episodes" / "026"
-BLENDER = Path(os.environ.get("BLENDER_BIN", "blender"))
+BLENDER = Path("/home/antigravity/blender-4.0.2-linux-x64/blender")
 ART_DIR = Path(
-    os.environ.get("ITW_OUT_DIR", os.path.expanduser("~/itw_out"))
+    "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/b7adf685-0d06-4360-ae5e-99701cd710d9"
 )
 
 _cs = importlib.util.spec_from_file_location("ep_config", str(EP_DIR / "ep_config.py"))

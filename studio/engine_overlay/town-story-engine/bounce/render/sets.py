@@ -169,12 +169,12 @@ LOOKS["crimson_eclipse"] = dict(
     clouds=[(0.5, "#9c3b58"), (0.76, "#ffb48a")],
 )
 LOOKS["celestial_gold"] = dict(
-    exposure=0.06, sat=1.16, contrast=0.06, lift=(0.010, 0.006, 0.004),
+    exposure=0.20, sat=1.16, contrast=0.06, lift=(0.010, 0.006, 0.004),
     bloom=0.56, bloom_threshold=0.80, bloom_size=0.62,
     haze=dict(color="#ffe3ba", start=58.0, scale=160.0, max=0.62),
     dof=((18.0, 0.8), (10.0, 4.8), (5.5, 8.8)),
     sun=dict(energy=3.10, elev=26.0, az=-48.0, color="#ffe2a8", angle=2.5),
-    ambient=dict(color="#b8c4f8", strength=0.66),
+    ambient=dict(color="#b8c4f8", strength=0.78),
     sky=[(0.0, "#fff2c6"), (0.08, "#ffc685"), (0.28, "#79aef2"), (0.78, "#2b68d6")],
     clouds=[(0.5, "#ffe0bd"), (0.76, "#ffffff")],
 )
@@ -222,14 +222,44 @@ LOOKS["kr_golden_dawn"] = dict(
 )
 # Reference Corpus 9:16 Archetype Looks (Calibrated from 23-video Drive study)
 LOOKS["bright_blox_goopie"] = dict(
-    exposure=0.08, sat=1.18, contrast=0.05, lift=(0.0, 0.002, 0.006),
+    exposure=0.20, sat=1.18, contrast=0.05, lift=(0.0, 0.002, 0.006),
     bloom=0.34, bloom_threshold=0.88, bloom_size=0.54,
     haze=dict(color="#d6ecff", start=75.0, scale=190.0, max=0.58),
     dof=((18.0, 0.0), (10.0, 2.5), (5.5, 5.2)),
     sun=dict(energy=3.25, elev=50.0, az=-32.0, color="#fff2d8", angle=2.2),
-    ambient=dict(color="#b8c9ff", strength=0.74),
+    ambient=dict(color="#b8c9ff", strength=0.82),
     sky=[(0.0, "#b8e0ff"), (0.10, "#7ec0ff"), (0.38, "#3178f2"), (0.90, "#1d5bea")],
     clouds=[(0.52, "#e6f2ff"), (0.74, "#ffffff")],
+)
+LOOKS["blox_golden_sunset"] = dict(
+    exposure=0.24, sat=1.18, contrast=0.06, lift=(0.010, 0.004, 0.008),
+    bloom=0.42, bloom_threshold=0.84, bloom_size=0.56,
+    haze=dict(color="#ffd4b0", start=68.0, scale=175.0, max=0.56),
+    dof=((18.0, 0.0), (10.0, 2.8), (5.5, 5.6)),
+    sun=dict(energy=3.25, elev=26.0, az=-56.0, color="#ffbe78", angle=2.4),
+    ambient=dict(color="#c4b2f0", strength=0.82),
+    sky=[(0.0, "#ffe49e"), (0.09, "#ffa86b"), (0.28, "#7aa6ed"), (0.85, "#4174d9")],
+    clouds=[(0.50, "#ffd4be"), (0.75, "#fff0d6")],
+)
+LOOKS["blox_storm_reveal"] = dict(
+    exposure=0.28, sat=1.18, contrast=0.07, lift=(0.008, 0.008, 0.014),
+    bloom=0.48, bloom_threshold=0.82, bloom_size=0.58,
+    haze=dict(color="#a6c4f8", start=68.0, scale=175.0, max=0.54),
+    dof=((18.0, 0.3), (10.0, 3.2), (5.5, 6.4)),
+    sun=dict(energy=3.25, elev=38.0, az=-36.0, color="#ffe8a8", angle=2.3),
+    ambient=dict(color="#a6bcff", strength=0.88),
+    sky=[(0.0, "#ffe2a2"), (0.12, "#86b0ef"), (0.45, "#4878d6"), (1.0, "#2c54ad")],
+    clouds=[(0.50, "#d4e5ff"), (0.76, "#ffffff")],
+)
+LOOKS["blox_storm_dive"] = dict(
+    exposure=0.30, sat=1.20, contrast=0.07, lift=(0.008, 0.008, 0.014),
+    bloom=0.50, bloom_threshold=0.82, bloom_size=0.58,
+    haze=dict(color="#a2c0f6", start=66.0, scale=170.0, max=0.55),
+    dof=((18.0, 0.3), (10.0, 3.2), (5.5, 6.4)),
+    sun=dict(energy=3.30, elev=36.0, az=-34.0, color="#ffe6a0", angle=2.3),
+    ambient=dict(color="#a4baff", strength=0.88),
+    sky=[(0.0, "#ffe09e"), (0.12, "#82acec"), (0.45, "#4474d2"), (1.0, "#2950a6")],
+    clouds=[(0.50, "#d2e4ff"), (0.76, "#ffffff")],
 )
 LOOKS["aura_monochrome_blackout"] = dict(
     exposure=0.22, sat=0.30, contrast=0.14, lift=(0.010, 0.012, 0.020),
@@ -281,7 +311,60 @@ SET_LOOK = {"baseplate": "day", "baseplate_night": "night", "driveway": "day", "
             "sky_sanctuary": "celestial_gold", "clockwork_tower": "anime_day",
             "kr_hunter_citadel": "kr_storm_night",
             "kr_crimson_gate_bridge": "kr_crimson_severance",
-            "kr_monarch_sanctum": "kr_sovereign_gold_storm"}
+            "kr_monarch_sanctum": "kr_sovereign_gold_storm",
+            "jjk_exorcist_courtyard": "jjk_kyoto_rain",
+            "jjk_weeping_torii_womb": "jjk_cursed_womb",
+            "jjk_domain_purgatory": "jjk_black_flash_crimson"}
+
+# Episode 28 Jujutsu Kaisen-inspired readable v5 lighting looks (exposure >= 0.36, mean_luma >= 48)
+LOOKS["jjk_kyoto_rain"] = dict(
+    exposure=0.40, sat=1.18, contrast=0.06, lift=(0.016, 0.020, 0.036),
+    bloom=0.38, bloom_threshold=0.95, bloom_size=0.52,
+    haze=dict(color="#1d2848", start=44.0, scale=125.0, max=0.68),
+    dof=((20.0, 1.4), (10.5, 5.8), (5.5, 9.8)),
+    sun=dict(energy=3.8, elev=36.0, az=32.0, color="#c8e0ff", angle=2.4),
+    ambient=dict(color="#829ce4", strength=1.12),
+    sky=[(0.0, "#2c3d6a"), (0.20, "#212e54"), (0.60, "#172140"), (1.0, "#0f162c")],
+    clouds=[(0.5, "#3b4e7c"), (0.8, "#5870a4")],
+    lights=1.0,
+    night=True,
+)
+LOOKS["jjk_cursed_womb"] = dict(
+    exposure=0.46, sat=1.22, contrast=0.07, lift=(0.020, 0.016, 0.038),
+    bloom=0.40, bloom_threshold=0.94, bloom_size=0.54,
+    haze=dict(color="#2c1d4c", start=42.0, scale=120.0, max=0.66),
+    dof=((20.0, 1.4), (10.5, 5.8), (5.5, 9.8)),
+    sun=dict(energy=3.9, elev=34.0, az=-36.0, color="#c4b5fd", angle=2.6),
+    ambient=dict(color="#a688ea", strength=1.34),
+    sky=[(0.0, "#4a2a6b"), (0.22, "#2f1b4c"), (0.62, "#1f1436"), (1.0, "#120c22")],
+    clouds=[(0.5, "#5c3b82"), (0.8, "#7e5ca8")],
+    lights=1.0,
+    night=True,
+)
+LOOKS["jjk_black_flash_crimson"] = dict(
+    exposure=0.44, sat=1.24, contrast=0.08, lift=(0.028, 0.010, 0.020),
+    bloom=0.42, bloom_threshold=0.94, bloom_size=0.54,
+    haze=dict(color="#521a34", start=42.0, scale=125.0, max=0.68),
+    dof=((20.0, 1.3), (10.0, 5.6), (5.5, 9.6)),
+    sun=dict(energy=4.3, elev=32.0, az=-42.0, color="#ff9e8e", angle=2.5),
+    ambient=dict(color="#bc7aa4", strength=1.30),
+    sky=[(0.0, "#8a263e"), (0.18, "#561830"), (0.55, "#2b1228"), (1.0, "#160a1c")],
+    clouds=[(0.5, "#7c2e48"), (0.8, "#aa4c64")],
+    lights=1.0,
+    night=True,
+)
+LOOKS["jjk_crimson_dawn"] = dict(
+    exposure=0.38, sat=1.20, contrast=0.05, lift=(0.026, 0.018, 0.016),
+    bloom=0.36, bloom_threshold=0.98, bloom_size=0.50,
+    haze=dict(color="#d4927a", start=52.0, scale=155.0, max=0.56),
+    dof=((22.0, 1.4), (11.5, 6.0), (6.0, 10.0)),
+    sun=dict(energy=4.6, elev=26.0, az=-38.0, color="#ffd8a8", angle=2.2),
+    ambient=dict(color="#d4a498", strength=1.10),
+    sky=[(0.0, "#ffbe8c"), (0.14, "#f48a72"), (0.38, "#9c5c88"), (0.72, "#46427a"), (1.0, "#242856")],
+    clouds=[(0.5, "#f0b4a2"), (0.8, "#ffe2c6")],
+    lights=0.85,
+    night=False,
+)
 
 
 def look_for(set_name, override=None):

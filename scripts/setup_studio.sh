@@ -19,12 +19,18 @@ BLENDER_URL="https://download.blender.org/release/Blender4.0/${BLENDER_TAR}"
 SKIP_BLENDER=0
 SKIP_VENV=0
 INSTALL_COLAB=0
+LOCAL_GPU=0
+BOOTSTRAP_ASSETS=0
+FORCE_ASSETS=0
 for arg in "$@"; do
   case "$arg" in
     --skip-blender) SKIP_BLENDER=1 ;;
     --skip-venv) SKIP_VENV=1 ;;
     --with-colab) INSTALL_COLAB=1 ;;
-    *) echo "Unknown flag: $arg (supported: --skip-blender, --skip-venv, --with-colab)" >&2; exit 2 ;;
+    --local-gpu) LOCAL_GPU=1 ;;
+    --bootstrap-assets) BOOTSTRAP_ASSETS=1 ;;
+    --force) FORCE_ASSETS=1 ;;
+    *) echo "Unknown flag: $arg (supported: --skip-blender, --skip-venv, --with-colab, --local-gpu, --bootstrap-assets, --force)" >&2; exit 2 ;;
   esac
 done
 
@@ -58,12 +64,59 @@ cp "$REPO_ROOT/studio/engine_overlay/town-story-engine/assets_sfx_LICENSES.md" \
 cp "$REPO_ROOT/studio/engine_overlay/town-story-engine/LICENSE.upstream-MIT" \
    "$TSE_DIR/LICENSE"
 
+# 2b. Copy pre-built Forma GLB vault and CC0 JJK assets into $TSE_DIR/assets/
+copy_asset_vault() {
+  local forma_src="$REPO_ROOT/assets/models_3d/forma"
+  local forma_dst="$TSE_DIR/assets/forma"
+  if [ -d "$forma_src" ]; then
+    mkdir -p "$forma_dst"
+    local cp_flags="-p"
+    [ "$FORCE_ASSETS" -eq 0 ] && cp_flags="-np"
+    local n_glb=0
+    shopt -s nullglob
+    for f in "$forma_src"/*.glb; do
+      cp $cp_flags "$f" "$forma_dst/" 2>/dev/null || true
+      n_glb=$((n_glb + 1))
+    done
+    shopt -u nullglob
+    echo "[setup] Synced Forma GLB vault ($n_glb source .glb files) -> $forma_dst"
+  else
+    echo "[setup] Note: Forma GLB vault not found at $forma_src (skipping)"
+  fi
+
+  local jjk_src="$REPO_ROOT/assets/models_3d/cc0_jjk"
+  local jjk_dst="$TSE_DIR/assets/cc0_jjk"
+  if [ -d "$jjk_src" ]; then
+    mkdir -p "$jjk_dst"
+    local cp_flags="-p"
+    [ "$FORCE_ASSETS" -eq 0 ] && cp_flags="-np"
+    shopt -s nullglob
+    for f in "$jjk_src"/*; do
+      [ -f "$f" ] && cp $cp_flags "$f" "$jjk_dst/" 2>/dev/null || true
+    done
+    shopt -u nullglob
+    echo "[setup] Synced CC0 JJK assets -> $jjk_dst"
+  else
+    echo "[setup] Note: CC0 JJK assets not found at $jjk_src (skipping)"
+  fi
+
+  if [ "$BOOTSTRAP_ASSETS" -eq 1 ]; then
+    echo "[setup] Optional CC0 asset bootstrap hints:"
+    [ ! -d "$TSE_DIR/assets/fantasy_cc0" ] && echo "  - fantasy_cc0 missing: download CC0 kits into $TSE_DIR/assets/fantasy_cc0"
+    [ ! -f "$TSE_DIR/assets/sfx/huss_cc_0.wav" ] && echo "  - huss_cc_0..2.wav missing: download CC BY 4.0 Huss source & run colab/huss_cut.py"
+    [ ! -d "$HOME/music_cc0" ] && echo "  - ~/music_cc0 missing: place OpenGameArt CC0 tracks under $HOME/music_cc0"
+    echo "  - Regenerate custom GLBs anytime via townvid/shared/build_forma_*.py"
+  fi
+}
+copy_asset_vault
+
 # 3. Sync shared studio modules, tools, episodes, and colab helpers
 echo "[setup] Copying studio/townvid, studio/tools, and studio/colab..."
 rsync -a "$REPO_ROOT/studio/townvid/" "$ITW_STUDIO/townvid/"
 rsync -a "$REPO_ROOT/studio/tools/" "$ITW_STUDIO/tools/"
 rsync -a "$REPO_ROOT/studio/colab/" "$ITW_STUDIO/colab/"
 chmod +x "$ITW_STUDIO/colab/loops.sh" || true
+chmod +x "$ITW_STUDIO/townvid/shared/local_gpu_render.py" "$ITW_STUDIO/townvid/shared/local_gpu_voice.py" 2>/dev/null || true
 
 # 4. Create Python virtualenv and install core CPU/mastering packages
 if [ "$SKIP_VENV" -eq 0 ]; then
@@ -76,6 +129,30 @@ if [ "$SKIP_VENV" -eq 0 ]; then
   "$ITW_STUDIO/.venv/bin/pip" install \
     numpy scipy pillow opencv-python-headless soundfile \
     pocketsphinx edge-tts faster-whisper librosa
+fi
+
+# 4b. Local GPU diagnostics & voice-cloning stack setup (--local-gpu)
+if [ "$LOCAL_GPU" -eq 1 ]; then
+  echo "[setup] Checking local NVIDIA GPU..."
+  if command -v nvidia-smi >/dev/null 2>&1; then
+    nvidia-smi --query-gpu=name,driver_version,memory.total --format=csv,noheader || true
+  else
+    echo "[setup] WARNING: nvidia-smi not found on PATH. Install NVIDIA drivers for GPU EEVEE/CUDA acceleration."
+  fi
+
+  if [ "$SKIP_VENV" -eq 0 ] && [ -x "$ITW_STUDIO/.venv/bin/pip" ]; then
+    echo "[setup] Installing optional local-GPU voice dependencies (faster-whisper already included)..."
+    echo "[setup] Tip — install CUDA PyTorch matching your driver (example CUDA 12.1):"
+    echo "    \"$ITW_STUDIO/.venv/bin/pip\" install torch torchaudio --index-url https://download.pytorch.org/whl/cu121"
+    echo "[setup] Tip — install Qwen3-TTS or Chatterbox for local GPU voice cloning:"
+    echo "    \"$ITW_STUDIO/.venv/bin/pip\" install qwen-tts"
+    echo "    \"$ITW_STUDIO/.venv/bin/pip\" install chatterbox-tts"
+    "$ITW_STUDIO/.venv/bin/pip" install --quiet faster-whisper soundfile scipy || true
+  else
+    echo "[setup] Local GPU Python stack commands:"
+    echo "    pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu121"
+    echo "    pip install faster-whisper qwen-tts   # or: pip install chatterbox-tts"
+  fi
 fi
 
 # 5. Download Blender 4.0.2 (Linux x64) if not present
@@ -109,5 +186,7 @@ cat <<EOF
 
 Next checks:
   1. "$ITW_STUDIO/.venv/bin/python" "$REPO_ROOT/scripts/check_env.py"
-  2. Download external CC0 kits, CC0 music (~/music_cc0/), and CC BY 4.0 huss WAV (see references/00_quickstart.md)
+  2. Local GPU render: python3 "$ITW_STUDIO/townvid/shared/local_gpu_render.py" --help
+  3. Local GPU voice : python3 "$ITW_STUDIO/townvid/shared/local_gpu_voice.py" --help
+  4. Download external CC0 kits, CC0 music (~/music_cc0/), and CC BY 4.0 huss WAV (see references/00_quickstart.md)
 EOF

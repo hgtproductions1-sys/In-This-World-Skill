@@ -1,0 +1,26 @@
+{
+  "stake_cruise": {
+    "file": "Exploration1 - Grasslands.ogg",
+    "from": 0.68,
+    "to": 25.86,
+    "silence_drop_before_sec": 0.0
+  },
+  "mystery_sneak": {
+    "file": "d_breves.ogg",
+    "from": 25.86,
+    "to": 78.16,
+    "silence_drop_before_sec": 0.0
+  },
+  "rehook_dive_climax": {
+    "file": "c_fight.ogg",
+    "from": 78.91,
+    "to": 122.83,
+    "silence_drop_before_sec": 0.75
+  },
+  "sunrise_reprise": {
+    "file": "Exploration1 - Grasslands.ogg",
+    "from": 122.83,
+    "to": 129.14,
+    "silence_drop_before_sec": 0.0
+  }
+}

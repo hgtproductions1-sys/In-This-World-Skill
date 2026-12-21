@@ -1,0 +1,9 @@
+{
+  "use": "classic Roblox town strapped to the back of a colossal flying Golden Eagle above an endless cloud ocean",
+  "look": "bright_blox_goopie",
+  "surface": "wood",
+  "ambience": ["amb_sky", 24],
+  "stage": [-15, -14, 15, 12],
+  "lanes": [[-13, 6.5, 13, 6.5]],
+  "spots": [[-11, -3.5, 25], [11, -3.5, -25], [-12, 4.5, 145], [12, 4.5, -145]]
+}

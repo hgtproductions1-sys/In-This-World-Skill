@@ -1573,6 +1573,22 @@ def build_beat(plan, i):
                 pt = at(sh["punch"])
                 if t <= pt <= t_next:
                     C.punch(c, pt, sh.get("punch_amount", 0.13))
+            if "pulses" in sh and sh["pulses"]:
+                prev_pt = -9.0
+                for pi, p_spec in enumerate(sh["pulses"]):
+                    if isinstance(p_spec, (list, tuple)) and len(p_spec) >= 2:
+                        pt_raw, p_amt = p_spec[0], float(p_spec[1])
+                    elif isinstance(p_spec, dict):
+                        pt_raw, p_amt = p_spec.get("at", "w0"), float(p_spec.get("amount", 0.095))
+                    else:
+                        pt_raw, p_amt = p_spec, float(sh.get("pulse_amount", 0.095))
+                    pt = at(pt_raw)
+                    if t <= pt <= t_next - 0.04:
+                        if prev_pt >= 0 and (pt - prev_pt) < 0.55 and (pi % 2 == 1):
+                            C.counter(c, pt, amount=-min(0.06, abs(p_amt) * 0.60))
+                        else:
+                            C.punch(c, pt, p_amt)
+                        prev_pt = pt
             if "shout" in sh:
                 st_s = at(sh["shout"])
                 if t <= st_s <= t_next:
