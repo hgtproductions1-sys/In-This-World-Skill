@@ -19,6 +19,7 @@ BLENDER_URL="https://download.blender.org/release/Blender4.0/${BLENDER_TAR}"
 SKIP_BLENDER=0
 SKIP_VENV=0
 INSTALL_COLAB=0
+INSTALL_KAGGLE=0
 LOCAL_GPU=0
 BOOTSTRAP_ASSETS=0
 FORCE_ASSETS=0
@@ -27,10 +28,11 @@ for arg in "$@"; do
     --skip-blender) SKIP_BLENDER=1 ;;
     --skip-venv) SKIP_VENV=1 ;;
     --with-colab) INSTALL_COLAB=1 ;;
+    --with-kaggle) INSTALL_KAGGLE=1 ;;
     --local-gpu) LOCAL_GPU=1 ;;
     --bootstrap-assets) BOOTSTRAP_ASSETS=1 ;;
     --force) FORCE_ASSETS=1 ;;
-    *) echo "Unknown flag: $arg (supported: --skip-blender, --skip-venv, --with-colab, --local-gpu, --bootstrap-assets, --force)" >&2; exit 2 ;;
+    *) echo "Unknown flag: $arg (supported: --skip-blender, --skip-venv, --with-colab, --with-kaggle, --local-gpu, --bootstrap-assets, --force)" >&2; exit 2 ;;
   esac
 done
 
@@ -175,6 +177,30 @@ if [ "$INSTALL_COLAB" -eq 1 ]; then
   fi
 fi
 
+# 6b. Optional Kaggle CLI/SDK install for free Kaggle GPU (T4 x2) path
+chmod +x "$ITW_STUDIO/townvid/shared/kaggle_gpu_render.py" 2>/dev/null || true
+if [ "$INSTALL_KAGGLE" -eq 1 ]; then
+  mkdir -p -m 700 "$HOME/.kaggle"
+  if [ "$SKIP_VENV" -eq 0 ] && [ -x "$ITW_STUDIO/.venv/bin/python" ]; then
+    echo "[setup] Installing kaggle>=2.2.5, kagglehub>=1.0.3, and six into .venv..."
+    if command -v uv >/dev/null 2>&1; then
+      uv pip install --python "$ITW_STUDIO/.venv/bin/python" -U "kaggle>=2.2.5" "kagglehub>=1.0.3" six || true
+    else
+      "$ITW_STUDIO/.venv/bin/pip" install -U "kaggle>=2.2.5" "kagglehub>=1.0.3" six || true
+    fi
+  fi
+  if command -v uv >/dev/null 2>&1; then
+    echo "[setup] Installing global kaggle CLI via uv tool (with six)..."
+    uv tool install "kaggle>=2.2.5" --with six --force || true
+  elif command -v pipx >/dev/null 2>&1; then
+    echo "[setup] Installing global kaggle CLI via pipx..."
+    pipx install --force "kaggle>=2.2.5" || true
+  else
+    echo "[setup] 'uv'/'pipx' not found; run: pip install 'kaggle>=2.2.5' 'kagglehub>=1.0.3' six"
+  fi
+  echo "[setup] Kaggle auth check: python3 \"$ITW_STUDIO/townvid/shared/kaggle_gpu_render.py\" --check-auth"
+fi
+
 BL_SUGGEST="${BLENDER_BIN:-$BLENDER_DIR/blender}"
 cat <<EOF
 
@@ -186,7 +212,8 @@ cat <<EOF
 
 Next checks:
   1. "$ITW_STUDIO/.venv/bin/python" "$REPO_ROOT/scripts/check_env.py"
-  2. Local GPU render: python3 "$ITW_STUDIO/townvid/shared/local_gpu_render.py" --help
-  3. Local GPU voice : python3 "$ITW_STUDIO/townvid/shared/local_gpu_voice.py" --help
-  4. Download external CC0 kits, CC0 music (~/music_cc0/), and CC BY 4.0 huss WAV (see references/00_quickstart.md)
+  2. Local GPU render : python3 "$ITW_STUDIO/townvid/shared/local_gpu_render.py" --help
+  3. Local GPU voice  : python3 "$ITW_STUDIO/townvid/shared/local_gpu_voice.py" --help
+  4. Kaggle GPU render: python3 "$ITW_STUDIO/townvid/shared/kaggle_gpu_render.py" --check-auth
+  5. Download external CC0 kits, CC0 music (~/music_cc0/), and CC BY 4.0 huss WAV (see references/00_quickstart.md)
 EOF

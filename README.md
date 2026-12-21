@@ -1,6 +1,6 @@
 # In This World Skill
 
-**The complete AI Agent Skill (`SKILL.md` + 26 stage manuals + [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing all 6 viral `9:16` *"In This Town"* archetypes plus long-form `16:9` *"In This World..."* action-fantasy stories — verified autonomously by the 12-gate `polish_and_audit.py` auditor, with turnkey Local-GPU runners (`local_gpu_voice.py` & `local_gpu_render.py`).**
+**The complete AI Agent Skill (`SKILL.md` + 27 stage manuals + [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)) and Blender 4.0.2 / Roblox-style 3D studio overlay for producing all 6 viral `9:16` *"In This Town"* archetypes plus long-form `16:9` *"In This World..."* action-fantasy stories — verified autonomously by the 12-gate `polish_and_audit.py` auditor, with turnkey Local-GPU (`local_gpu_voice.py`, `local_gpu_render.py`) and free Kaggle GPU T4 ×2 (`kaggle_gpu_render.py`) runners.**
 
 Locked from the approved **Episode 26 v5 (*One Million Mortal Swings*)**, **Episode 27 (*Sky Eagle Town*, 9:16 2-min Short)**, and **Episode 28 (*The Zero-Energy Vessel*, 16:9 6m48s JJK/Cinetic v3)** production benchmarks — engineered so any human creator or AI coding agent can reproduce the exact same result on a **local NVIDIA GPU workstation** or using cloud/paid APIs/GPUs.
 
@@ -130,14 +130,16 @@ Follow the 8-command workflow in [`references/00_quickstart.md`](references/00_q
 | [`references/23_autonomous_opus_grade_polishing_protocol.md`](references/23_autonomous_opus_grade_polishing_protocol.md) | Ep26 v1->v5 Opus 5.5 defect deconstruction & 12-gate autonomous `polish_and_audit.py` workflow |
 | [`references/24_rea_video_deep_forensics_23_refs.md`](references/24_rea_video_deep_forensics_23_refs.md) | Full `rea-video` forensics (UVR, BandIt v2 SFX, SenseVoice, CAM++, RapidOCR pixels, transitions, visual review of all 11 creators) |
 | [`references/25_local_gpu_workstation_handoff.md`](references/25_local_gpu_workstation_handoff.md) | Exhaustive local NVIDIA GPU workstation handoff (also at repo root [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)) |
+| [`references/26_kaggle_free_gpu_rendering.md`](references/26_kaggle_free_gpu_rendering.md) | Free Kaggle GPU (`NvidiaTeslaT4`, T4 ×2, ~30 hrs/week) headless Blender 4.0.2 rendering & 2-tier private datasets |
 | [`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md) | Top-level Local-GPU Master Handoff (first-turn prompt, repo locator, OS setup, VRAM matrix, 25-bug bible, 3 playbooks) |
 | [`studio/`](studio/) | Clean v5 engine overlay (`town-story-engine` incl. `jjk_*` & `sky_eagle_*` sets), shared modules, `studio/tools/` (Remotion 9:16 Shorts), `studio/ep28_jjk/`, Colab/RunPod scripts |
-| [`scripts/`](scripts/) | [`setup_studio.sh`](scripts/setup_studio.sh) (`--local-gpu --bootstrap-assets`) & [`check_env.py`](scripts/check_env.py) |
+| [`scripts/`](scripts/) | [`setup_studio.sh`](scripts/setup_studio.sh) (`--local-gpu --bootstrap-assets --with-kaggle`) & [`check_env.py`](scripts/check_env.py) |
 | [`templates/`](templates/) | Starter `build_epNNN.py`, `ep_config.py`, and `script_template.md` |
 | [`examples/`](examples/) | [`ep26_one_million_mortal_swings`](examples/ep26_one_million_mortal_swings/README.md) · [`ep27_sky_eagle_town`](examples/ep27_sky_eagle_town/README.md) · [`ep28_the_zero_energy_vessel`](examples/ep28_the_zero_energy_vessel/README.md) |
 
-### Autonomous Reference, Local-GPU & Polish Modules (`studio/townvid/shared/`)
+### Autonomous Reference, Local/Cloud-GPU & Polish Modules (`studio/townvid/shared/`)
 
+- [`kaggle_gpu_render.py`](studio/townvid/shared/kaggle_gpu_render.py) — Turnkey free Kaggle GPU (`T4 ×2`, ~30 hrs/week) headless Blender `4.0.2` orchestrator (auth normalizer, 2-tier private datasets, `/tmp/itw_work` staging, chunked `<=150 MB` output tars, 11.2 h checkpoint, proof grid & luma report).
 - [`local_gpu_render.py`](studio/townvid/shared/local_gpu_render.py) — Turnkey multi-worker Blender `4.0.2` local GPU renderer (longest-first `bake.json` scheduling, `>1024 B` per-frame resume, `--smoke`, `--proof-grid`, `--segs`, `--join`, conditional Linux EGL).
 - [`local_gpu_voice.py`](studio/townvid/shared/local_gpu_voice.py) — Turnkey local GPU TTS + ASR runner (`qwen3` fp16/`sdpa`, `chatterbox`, `kokoro`, `edge`, `elevenlabs`, `faster-whisper`, CC BY 4.0 `huss` splicing, archetype silence drops).
 - [`town_archetypes.py`](studio/townvid/shared/town_archetypes.py) — Typed registry for all 7 production archetypes (`--list`, `--blueprint`, `--validate`).

@@ -96,7 +96,7 @@ renders the same frames.
 ### Step 0 — Environment (once)
 1. Run `bash scripts/setup_studio.sh --local-gpu --bootstrap-assets` (clones the MIT upstream engine, applies `studio/engine_overlay`, syncs the `forma/*.glb` + `cc0_jjk/` vault, installs Python deps, downloads Blender 4.0.2, and prints local CUDA/TTS setup guidance). Then `python scripts/check_env.py`.
 2. Export `ITW_STUDIO` (studio root), `ITW_OUT_DIR` (deliverables), `BLENDER_BIN`.
-3. Choose your GPU path (`references/14_render_pipeline_gpu.md` or **[`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)** for full local NVIDIA GPU workstation production with `local_gpu_voice.py` & `local_gpu_render.py`). For Colab: create **one** warm session named `blender` and never stop it while a job is running.
+3. Choose your GPU path (`references/14_render_pipeline_gpu.md`, [`references/26_kaggle_free_gpu_rendering.md`](references/26_kaggle_free_gpu_rendering.md) for free **Kaggle GPU T4 ×2** via `kaggle_gpu_render.py`, or **[`LOCAL_GPU_HANDOFF.md`](LOCAL_GPU_HANDOFF.md)** for full local NVIDIA GPU workstation production with `local_gpu_voice.py` & `local_gpu_render.py`). For Colab: create **one** warm session named `blender` and never stop it while a job is running.
 
 ### Step 1 — Story & script → `references/03_story_and_script.md`
 - Formula: **cold-open huss kata → "In this world, <rule>" → underdog with 0 of the thing the world values → public
@@ -205,6 +205,7 @@ Open the contact sheet, thumbnail and every QA still; scrub the fights and slow-
 | `references/23_autonomous_opus_grade_polishing_protocol.md` | Opus 5.5 Ep26 v1->v5 breakdown & 12-gate autonomous `polish_and_audit.py` loop |
 | `references/24_rea_video_deep_forensics_23_refs.md` | Full `rea-video` forensics across all 23 refs (UVR, BandIt v2 SFX, SenseVoice wps, CAM++ speakers, OCR hex/MarginV, transitions) |
 | `references/25_local_gpu_workstation_handoff.md` | Exhaustive local NVIDIA GPU workstation handoff (first-turn prompt, repo locator, OS setup, VRAM matrix, `local_gpu_*` runners, 25-entry troubleshooting bible, 3 playbooks) |
+| `references/26_kaggle_free_gpu_rendering.md` | Free Kaggle GPU (`NvidiaTeslaT4`, T4 ×2, ~30 hrs/week) headless Blender 4.0.2 rendering via `kaggle_gpu_render.py` + 2-tier private datasets + Kaggle skills |
 
 ## 6. Archetype selection & autonomous Opus-grade polishing
 

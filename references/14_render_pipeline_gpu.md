@@ -107,6 +107,19 @@ GPU_HQ=1 "$ITW_STUDIO/.venv/bin/python" "$ITW_STUDIO/townvid/shared/cpu_render.p
 "$ITW_STUDIO/.venv/bin/python" "$ITW_STUDIO/townvid/shared/cpu_render.py" --ep 026 --join-only
 ```
 
+### 4.3 Free Kaggle GPU (`T4 ×2`, ~30 hrs/week — `kaggle_gpu_render.py`)
+
+When you want **$0 headless cloud GPU** without Colab compute units, use [`kaggle_gpu_render.py`](../studio/townvid/shared/kaggle_gpu_render.py) (full guide in [`26_kaggle_free_gpu_rendering.md`](./26_kaggle_free_gpu_rendering.md)):
+
+```bash
+# 1. Verify token & check weekly quota (~30 GPU hrs/week on phone-verified accounts)
+python3 "$ITW_STUDIO/townvid/shared/kaggle_gpu_render.py" --check-auth
+
+# 2. Smoke test or full T4 x2 render (4 workers, chunked <=150 MB output tars, 11.2h checkpoint)
+python3 "$ITW_STUDIO/townvid/shared/kaggle_gpu_render.py" --ep 028 --segs 0,14,24 --smoke
+python3 "$ITW_STUDIO/townvid/shared/kaggle_gpu_render.py" --ep 028 --workers 4 --res 1280x720 --samples 4 --dof 0 --join
+```
+
 ---
 
 ## 5. GPU Render Troubleshooting Matrix

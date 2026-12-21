@@ -101,11 +101,12 @@ def main() -> int:
     music_dir = Path.home() / "music_cc0"
     add("music_cc0", music_dir.exists(), "WARN", f"{music_dir} (OpenGameArt CC0 tracks)")
 
-    # Turnkey Local-GPU runners
+    # Turnkey Local-GPU & Kaggle runners
     import ast
     runner_paths = [
         studio / "townvid" / "shared" / "local_gpu_render.py",
         studio / "townvid" / "shared" / "local_gpu_voice.py",
+        studio / "townvid" / "shared" / "kaggle_gpu_render.py",
     ]
     runner_status = []
     runners_ok = True
@@ -121,6 +122,32 @@ def main() -> int:
                 runners_ok = False
                 runner_status.append(f"{rp.name}: syntax error L{exc.lineno}")
     add("local_gpu_runners", runners_ok, "WARN", "; ".join(runner_status))
+
+    # Kaggle Free-GPU (T4 x2) readiness (never prints credential values)
+    kaggle_bin = shutil.which("kaggle") or str(Path.home() / ".local" / "bin" / "kaggle")
+    kaggle_cli_ok = Path(kaggle_bin).exists()
+    kaggle_ver = _run_ver([kaggle_bin, "--version"]) if kaggle_cli_ok else None
+    kdir = Path(os.environ.get("KAGGLE_CONFIG_DIR", str(Path.home() / ".kaggle"))).expanduser()
+    kcred_src = None
+    if os.environ.get("KAGGLE_API_TOKEN", "").strip():
+        kcred_src = "env:KAGGLE_API_TOKEN"
+    elif (kdir / "access_token").is_file():
+        kcred_src = "~/.kaggle/access_token"
+    elif os.environ.get("KAGGLE_USERNAME", "").strip() and os.environ.get("KAGGLE_KEY", "").strip():
+        kcred_src = "env:KAGGLE_USERNAME+KAGGLE_KEY"
+    elif (kdir / "kaggle.json").is_file():
+        kcred_src = "~/.kaggle/kaggle.json"
+    elif (kdir / "credentials.json").is_file():
+        kcred_src = "~/.kaggle/credentials.json"
+    k_runner = studio / "townvid" / "shared" / "kaggle_gpu_render.py"
+    k_runner_ok = k_runner.exists()
+    k_ok = kaggle_cli_ok and k_runner_ok and bool(kcred_src)
+    k_parts = [
+        kaggle_ver or "kaggle CLI missing (run setup_studio.sh --with-kaggle)",
+        "runner=ok" if k_runner_ok else "runner=missing",
+        f"auth={kcred_src}" if kcred_src else "auth=awaiting KAGGLE_API_TOKEN",
+    ]
+    add("kaggle_gpu", k_ok, "WARN", "; ".join(k_parts))
 
     # PyTorch / CUDA probe (safe if torch is not installed)
     try:
@@ -141,13 +168,15 @@ def main() -> int:
     nv = _run_ver(["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"])
     if nv:
         gpu_notes.append(f"local GPU: {nv}")
+    if kaggle_cli_ok:
+        gpu_notes.append(f"kaggle CLI: {kaggle_bin} ({'auth ok' if kcred_src else 'awaiting KAGGLE_API_TOKEN'})")
     colab_bin = shutil.which("colab") or str(Path.home() / ".local" / "bin" / "colab")
     if Path(colab_bin).exists():
         gpu_notes.append(f"colab CLI: {colab_bin}")
     if os.environ.get("RUNPOD_API_KEY"):
         gpu_notes.append("RUNPOD_API_KEY set")
     add("gpu_backend", len(gpu_notes) > 0, "WARN",
-        "; ".join(gpu_notes) if gpu_notes else "none detected yet (CPU fallback only unless Colab/local GPU/RunPod configured)")
+        "; ".join(gpu_notes) if gpu_notes else "none detected yet (CPU fallback only unless Colab/Kaggle/local GPU/RunPod configured)")
 
     if args.json:
         print(json.dumps({"studio": str(studio), "out_dir": str(out_dir), "checks": checks}, indent=2))
